@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">gmlamp</string>
+    <string name="status_url">https://gitomat.anaconda-richter.ts.net/status.json</string>
+    <string name="dashboard_url">https://gitomat.anaconda-richter.ts.net/</string>
+</resources>
