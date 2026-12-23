@@ -149,9 +149,13 @@ HC fixed every colour except the grey; `#7a828c` is chosen to read as
 The tile, ring, and lamp are `<shape>` drawables. The ring is
 `visibility="gone"` unless attention is yes.
 
-The layout is a root `FrameLayout` that fills the widget cell, with a
-56dp `FrameLayout` centred inside it carrying the tile as background, and
-the ring, lamp, and G as centred `ImageView`s inside that. The root is
+The sizes above are the proportions at a 56dp tile; the widget scales
+them all to fit its cell. The layout is a root `FrameLayout` that fills
+the widget cell with 4dp padding, and the tile, ring, lamp, and G as
+`ImageView`s inside it, each `match_parent` with `scaleType="fitCenter"`.
+Every layer drawable has the same 56dp square intrinsic size (the ring,
+lamp, and G are inset to it), so all layers scale by one factor to the
+smaller side of the cell and stay square and centred. The root is
 the tap target. The initial layout shows the grey lamp with no ring, so
 a freshly added widget is honest before its first fetch.
 
@@ -205,9 +209,8 @@ lamp in the same proportion as on the favicon.
 
 - `minWidth` and `minHeight` 40dp; `targetCellWidth` and
   `targetCellHeight` 1. 40dp is Android's documented minimum for one
-  cell; a larger value can make older launchers reserve two cells. Real
-  1x1 cells are wider than the 56dp tile on common launchers, so the tile
-  fits.
+  cell; a larger value can make older launchers reserve two cells. The
+  tile scales to whatever cell size the launcher gives, so it fits.
 - `resizeMode="none"`, `widgetCategory="home_screen"`.
 - `initialLayout="@layout/widget"`.
 - `updatePeriodMillis="1800000"` (30 minutes, Android's minimum). This

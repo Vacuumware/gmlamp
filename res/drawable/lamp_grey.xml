@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="oval">
-    <size android:width="40dp" android:height="40dp" />
-    <solid android:color="#7a828c" />
-</shape>
+<!-- Inset to the 56dp tile size so it scales with the other layers. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:inset="8dp">
+    <shape android:shape="oval">
+        <size android:width="40dp" android:height="40dp" />
+        <solid android:color="#7a828c" />
+    </shape>
+</inset>

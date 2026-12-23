@@ -1,37 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Every layer drawable is 56dp square, so fitCenter scales them all by the
+     same factor to the smaller side of the cell and keeps their proportions. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:padding="4dp">
 
-    <FrameLayout
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:layout_gravity="center"
-        android:background="@drawable/tile">
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitCenter"
+        android:src="@drawable/tile"
+        android:importantForAccessibility="no" />
 
-        <ImageView
-            android:id="@+id/ring"
-            android:layout_width="50dp"
-            android:layout_height="50dp"
-            android:layout_gravity="center"
-            android:src="@drawable/ring"
-            android:visibility="gone"
-            android:importantForAccessibility="no" />
+    <ImageView
+        android:id="@+id/ring"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ring"
+        android:visibility="gone"
+        android:importantForAccessibility="no" />
 
-        <ImageView
-            android:id="@+id/lamp"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_gravity="center"
-            android:src="@drawable/lamp_grey"
-            android:importantForAccessibility="no" />
+    <ImageView
+        android:id="@+id/lamp"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitCenter"
+        android:src="@drawable/lamp_grey"
+        android:importantForAccessibility="no" />
 
-        <ImageView
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_gravity="center"
-            android:src="@drawable/g"
-            android:importantForAccessibility="no" />
-    </FrameLayout>
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitCenter"
+        android:src="@drawable/g_layer"
+        android:importantForAccessibility="no" />
 </FrameLayout>
