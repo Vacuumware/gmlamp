@@ -1,12 +1,15 @@
 package app.gmlamp;
 
+import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.SystemClock;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -24,6 +27,58 @@ public final class LampWidget extends AppWidgetProvider {
 
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] widgetIds) {
+        // Covers add, updatePeriodMillis, and the home screen restoring widgets after a reboot,
+        // which clears all alarms.
+        scheduleRefresh(context);
+        refresh(context, manager, widgetIds);
+    }
+
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        AppWidgetManager manager = AppWidgetManager.getInstance(context);
+        int[] widgetIds = manager.getAppWidgetIds(new ComponentName(context, LampWidget.class));
+        switch (Refresh.onBroadcast(intent.getAction(), widgetIds.length)) {
+            case DELEGATE:
+                super.onReceive(context, intent);
+                break;
+            case CANCEL_ALARM:
+                cancelRefresh(context);
+                break;
+            case REFRESH_ALL:
+                refresh(context, manager, widgetIds);
+                break;
+        }
+    }
+
+    @Override
+    public void onDisabled(Context context) {
+        cancelRefresh(context);
+    }
+
+    // Inexact and non-waking: Android may batch or delay it, and holds it while the phone sleeps.
+    // Setting it again with the same PendingIntent replaces the old alarm rather than adding one.
+    private static void scheduleRefresh(Context context) {
+        alarms(context).setInexactRepeating(
+                AlarmManager.ELAPSED_REALTIME,
+                SystemClock.elapsedRealtime() + Refresh.INTERVAL_MILLIS,
+                Refresh.INTERVAL_MILLIS,
+                refreshIntent(context));
+    }
+
+    private static void cancelRefresh(Context context) {
+        alarms(context).cancel(refreshIntent(context));
+    }
+
+    private static AlarmManager alarms(Context context) {
+        return (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+    }
+
+    private static PendingIntent refreshIntent(Context context) {
+        Intent intent = new Intent(context, LampWidget.class).setAction(Refresh.ACTION);
+        return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private void refresh(Context context, AppWidgetManager manager, int[] widgetIds) {
         BroadcastReceiver.PendingResult pending = goAsync();
         Context appContext = context.getApplicationContext();
         new Thread(() -> {

@@ -14,6 +14,7 @@ public final class LampTest {
         ignoresRuns();
         unknownStatus();
         jsonParsing();
+        refreshDecisions();
 
         System.out.println(checks + " checks, " + failures + " failed");
         if (failures > 0) {
@@ -101,6 +102,33 @@ public final class LampTest {
                 "\"\\x\"", "\"\\u12G4\"", "\"tab\there\"", "[1 2]")) {
             rejects(bad);
         }
+    }
+
+    // ---- Refresh ----------------------------------------------------------
+
+    private static void refreshDecisions() {
+        check("refresh alarm with widgets refreshes all",
+                Refresh.onBroadcast(Refresh.ACTION, 1) == Refresh.Step.REFRESH_ALL);
+        check("refresh alarm with several widgets refreshes all",
+                Refresh.onBroadcast(Refresh.ACTION, 3) == Refresh.Step.REFRESH_ALL);
+        check("refresh alarm with no widgets cancels the alarm",
+                Refresh.onBroadcast(Refresh.ACTION, 0) == Refresh.Step.CANCEL_ALARM);
+
+        String[] otherActions = {
+            "android.appwidget.action.APPWIDGET_UPDATE",
+            "android.appwidget.action.APPWIDGET_DISABLED",
+            "app.gmlamp.action.OTHER",
+            null,
+        };
+        for (String action : otherActions) {
+            check("delegates " + action + " with widgets",
+                    Refresh.onBroadcast(action, 1) == Refresh.Step.DELEGATE);
+            check("delegates " + action + " with no widgets",
+                    Refresh.onBroadcast(action, 0) == Refresh.Step.DELEGATE);
+        }
+
+        check("action name", "app.gmlamp.action.REFRESH".equals(Refresh.ACTION));
+        check("interval about a minute", Refresh.INTERVAL_MILLIS == 60_000);
     }
 
     // ---- helpers ----------------------------------------------------------

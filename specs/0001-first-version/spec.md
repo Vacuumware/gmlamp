@@ -34,9 +34,10 @@ res/drawable/lamp_green.xml     green lamp
 res/drawable/lamp_red.xml       red lamp
 res/drawable/lamp_grey.xml      grey lamp
 res/drawable/g.xml              cream Gitomat G (vector)
-src/app/gmlamp/LampWidget.java  AppWidgetProvider: fetch, draw, tap
+src/app/gmlamp/LampWidget.java  AppWidgetProvider: refresh alarm, fetch, draw, tap
 src/app/gmlamp/Lamp.java        pure Java: status JSON -> lamp state
 src/app/gmlamp/Json.java        pure Java: tiny JSON parser
+src/app/gmlamp/Refresh.java     pure Java: refresh alarm action, interval, decision
 test/app/gmlamp/LampTest.java   plain-Java tests, no JUnit
 build.sh                        builds the debug APK
 test.sh                         runs the tests
@@ -44,9 +45,9 @@ README.md
 .gitignore                      ignores build/
 ```
 
-`Lamp.java` and `Json.java` must not import anything from `android.*`, so
-they compile and run on a plain JVM. All Android code lives in
-`LampWidget.java`.
+`Lamp.java`, `Json.java`, and `Refresh.java` must not import anything
+from `android.*`, so they compile and run on a plain JVM. All Android
+code lives in `LampWidget.java`.
 
 ### Why a tiny JSON parser
 
@@ -194,7 +195,11 @@ lamp in the same proportion as on the favicon.
   with an intent filter for `android.appwidget.action.APPWIDGET_UPDATE`
   and `<meta-data android:name="android.appwidget.provider"
   android:resource="@xml/widget_info" />`.
-- No services, no jobs, no alarms, no boot receiver.
+- No services, no jobs, no boot receiver, no notifications. The only
+  alarm is the widget's own refresh alarm (6.3). It targets `LampWidget`
+  with an explicit intent, so it needs no extra intent filter and no
+  permission; in particular, no `SCHEDULE_EXACT_ALARM` or
+  `USE_EXACT_ALARM`.
 
 ### 6.2 Provider settings (`widget_info.xml`)
 
@@ -205,22 +210,50 @@ lamp in the same proportion as on the favicon.
   fits.
 - `resizeMode="none"`, `widgetCategory="home_screen"`.
 - `initialLayout="@layout/widget"`.
-- `updatePeriodMillis="1800000"` (30 minutes, Android's minimum).
+- `updatePeriodMillis="1800000"` (30 minutes, Android's minimum). This
+  is only a fallback; the refresh alarm in 6.3 does the regular work.
 
 ### 6.3 Refresh
 
-The only refresh trigger is `onUpdate`, which Android calls:
+The lamp should be no more than about a minute out of date while the
+phone is awake. Android will not run `updatePeriodMillis` more often
+than every 30 minutes, so `LampWidget` keeps its own repeating alarm.
 
-- when the widget is added;
-- every 30 minutes from `updatePeriodMillis` (Android may delay this
-  while the device sleeps; it does not wake the device);
-- after a reboot or app update, when the home screen restores widgets.
+- **The alarm.** `AlarmManager.setInexactRepeating` with
+  `ELAPSED_REALTIME` (not a wakeup alarm), first trigger after 60
+  seconds, interval 60 seconds. Its `PendingIntent` is
+  `PendingIntent.getBroadcast` of an explicit intent for `LampWidget`
+  with the action `app.gmlamp.action.REFRESH`, request code 0,
+  `FLAG_IMMUTABLE`. Setting it again with the same `PendingIntent`
+  replaces the old alarm, so there is never more than one.
+- **Start.** `onUpdate` schedules the alarm, then fetches and draws.
+  Android calls `onUpdate`:
+  - when the widget is added;
+  - every 30 minutes from `updatePeriodMillis`;
+  - after a reboot or app update, when the home screen restores
+    widgets. A reboot clears all alarms; this call puts the alarm back.
+    There is no boot receiver.
+- **Tick.** `onReceive` with `app.gmlamp.action.REFRESH` fetches and
+  draws for every widget id from `AppWidgetManager.getAppWidgetIds`. It
+  does not reschedule. If no widgets are left, it cancels the alarm
+  instead. Every other intent goes to `AppWidgetProvider.onReceive` as
+  before. `Refresh.onBroadcast(action, widgetCount)` makes this choice
+  (`DELEGATE`, `CANCEL_ALARM`, or `REFRESH_ALL`) in pure Java so it can
+  be tested; `LampWidget` only carries it out. `Refresh` also holds the
+  action name and the 60-second interval.
+- **Stop.** `onDisabled`, called when the last widget is removed,
+  cancels the alarm.
 
-That is the whole schedule. There is no manual refresh and no background
-service. The lamp can therefore be up to about 30 minutes old. That is
-accepted for the first version.
+The alarm is inexact: Android may batch it with other alarms or delay
+it. Because it is not a wakeup alarm, it does not fire while the phone
+is asleep; Android delivers the missed alarm when the phone wakes, so the
+lamp catches up shortly after the screen comes on. Doze and app standby
+may hold it back longer. That is accepted.
 
-### 6.4 Fetch and draw (`LampWidget.onUpdate`)
+There is no manual refresh: tap opens the dashboard (6.4). There is no
+foreground service and no notification.
+
+### 6.4 Fetch and draw (`onUpdate` and the refresh alarm)
 
 1. Call `goAsync()` and start one plain `Thread`.
 2. On that thread, `GET` the status URL with `HttpURLConnection`:
@@ -235,7 +268,8 @@ accepted for the first version.
    - ring: `VISIBLE` if attention, else `GONE`;
    - tap: on the root view, a `PendingIntent.getActivity` for
      `Intent.ACTION_VIEW` on the dashboard URL, with `FLAG_IMMUTABLE`.
-5. Apply it to every widget id passed to `onUpdate`.
+5. Apply it to every widget id given (by `onUpdate`, or all ids on a
+   refresh tick).
 6. Call `finish()` on the pending result in a `finally` block.
 
 Every fetch replaces the previous look. A failed fetch turns a green or
@@ -247,7 +281,8 @@ back up.
 Command: **`./test.sh`**
 
 It needs only a JDK. It compiles `src/app/gmlamp/Json.java`,
-`src/app/gmlamp/Lamp.java`, and `test/app/gmlamp/LampTest.java` with
+`src/app/gmlamp/Lamp.java`, `src/app/gmlamp/Refresh.java`, and
+`test/app/gmlamp/LampTest.java` with
 plain `javac` into `build/test/`, then runs `java -cp build/test
 app.gmlamp.LampTest`. It does not touch `android.jar`, the network, or a
 device. `LampTest` has a `main` method, uses simple check helpers (no
@@ -265,7 +300,15 @@ JUnit), prints each failure, and exits non-zero if any check failed.
   `overall`, missing `running` or `needs_attention`, either one `null`
   or not a boolean, invalid JSON, empty body);
 - `Json.parse` on strings with escapes and `\uXXXX`, nested arrays and
-  objects, numbers, and rejection of trailing garbage.
+  objects, numbers, and rejection of trailing garbage;
+- `Refresh.onBroadcast` (6.3): the refresh action with one or more
+  widgets -> `REFRESH_ALL`; the refresh action with zero widgets ->
+  `CANCEL_ALARM`; any other action, or none, with or without widgets ->
+  `DELEGATE`; and the interval is 60 seconds.
+
+The `AlarmManager` calls themselves are Android framework wiring in
+`LampWidget`; `./build.sh` compiles them, and the manual check in
+section 10 exercises them.
 
 `build.sh` does not run the tests; they are separate commands.
 
@@ -308,8 +351,9 @@ Reusing the same keystore lets HC install updates over the old APK.
   `adb install -r build/gmlamp-debug.apk`; then add the widget from the
   home screen's widget picker;
 - how status reaches the widget: Tailscale must be on, gm serves
-  `status.json`, the widget fetches it when added and about every 30
-  minutes, and grey means it could not get or read the status;
+  `status.json`, the widget fetches it when added and about once a
+  minute while the phone is awake (Android may delay this while the
+  phone sleeps), and grey means it could not get or read the status;
 - where the URLs live (`res/values/strings.xml`).
 
 ## 10. Manual check for HC
@@ -322,3 +366,5 @@ After sideloading, with Tailscale on:
 3. Tap it: the dashboard opens in the browser.
 4. Turn Tailscale off, remove and re-add the widget: the lamp is grey
    with no ring.
+5. Turn Tailscale back on and keep the screen on: within about a minute
+   the lamp shows the dashboard's state again, without a tap.
