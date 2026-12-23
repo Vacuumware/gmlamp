@@ -13,7 +13,8 @@ steps:
       #   run: ["pytest"]
       #   run: ["npm", "test"]
       #   run: ["cargo", "test"]
-      - run: [""]
+      - id: test
+        run: ["./test.sh"]
         timeout: 10m
     on_reject: implement
   - name: review
