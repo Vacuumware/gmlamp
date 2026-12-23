@@ -10,11 +10,8 @@ public final class LampTest {
     private static int failures = 0;
 
     public static void main(String[] args) {
-        busyStates();
-        settledStates();
-        attentionStates();
-        acrossProjects();
-        emptyStatus();
+        knownStatus();
+        ignoresRuns();
         unknownStatus();
         jsonParsing();
 
@@ -26,78 +23,46 @@ public final class LampTest {
 
     // ---- Lamp -------------------------------------------------------------
 
-    private static void busyStates() {
-        for (String state : Arrays.asList("queued", "changing", "checking", "landing", "running")) {
-            expect(state, oneRun(state), Lamp.Kind.RUNNING, false);
-        }
-        expect("waiting_gate", oneRun("waiting_gate"), Lamp.Kind.RUNNING, true);
+    private static void knownStatus() {
+        expect("running", overall("true", "false"), Lamp.Kind.RUNNING, false);
+        expect("running with attention", overall("true", "true"), Lamp.Kind.RUNNING, true);
+        expect("idle", overall("false", "false"), Lamp.Kind.IDLE, false);
+        expect("idle with attention", overall("false", "true"), Lamp.Kind.IDLE, true);
     }
 
-    private static void settledStates() {
-        for (String state : Arrays.asList("merged", "cancelled", "superseded")) {
-            expect(state, oneRun(state), Lamp.Kind.IDLE, false);
-        }
-        for (String state : Arrays.asList("accepted", "unchecked")) {
-            expect(state + " merged", runStatus(run(state, "abc", "abc", false)),
-                    Lamp.Kind.IDLE, false);
-        }
-    }
-
-    private static void attentionStates() {
-        for (String state : Arrays.asList("accepted", "unchecked")) {
-            expect(state + " with changes", runStatus(run(state, "abc", "def", false)),
-                    Lamp.Kind.IDLE, true);
-            expect(state + " stale", runStatus(run(state, "abc", "abc", true)),
-                    Lamp.Kind.IDLE, true);
-        }
-        for (String state : Arrays.asList("rejected", "errored", "failed", "mystery")) {
-            expect(state, oneRun(state), Lamp.Kind.IDLE, true);
-        }
-    }
-
-    private static void acrossProjects() {
-        String body = status("[" + project("[" + simpleRun("checking") + "]") + ","
-                + project("[" + simpleRun("rejected") + "]") + "]");
-        expect("busy and rejected in two projects", body, Lamp.Kind.RUNNING, true);
-    }
-
-    private static void emptyStatus() {
-        expect("empty projects", status("[]"), Lamp.Kind.IDLE, false);
-        expect("projects null", status("null"), Lamp.Kind.IDLE, false);
-        expect("runs null", status("[" + project("null") + "]"), Lamp.Kind.IDLE, false);
-        expect("runs empty", status("[" + project("[]") + "]"), Lamp.Kind.IDLE, false);
+    private static void ignoresRuns() {
+        // Runs that the old rules would have read as busy, attention, or malformed.
+        String body = data("{\"overall\":{\"running\":false,\"needs_attention\":false},"
+                + "\"projects\":[{\"runs\":[{\"state\":\"checking\"},{\"state\":\"rejected\"},{}]}]}");
+        expect("runs ignored", body, Lamp.Kind.IDLE, false);
+        expect("projects missing", overall("true", "false"), Lamp.Kind.RUNNING, false);
+        expect("extra overall fields ignored",
+                data("{\"overall\":{\"running\":true,\"needs_attention\":true,\"x\":1}}"),
+                Lamp.Kind.RUNNING, true);
     }
 
     private static void unknownStatus() {
+        String validData = "{\"overall\":{\"running\":true,\"needs_attention\":true}}";
         unknown("empty body", "");
         unknown("null body", null);
         unknown("invalid JSON", "{\"ok\":true,");
         unknown("top level array", "[]");
-        unknown("ok false", "{\"ok\":false,\"data\":{\"projects\":[]}}");
-        unknown("ok missing", "{\"data\":{\"projects\":[]}}");
-        unknown("ok is a string", "{\"ok\":\"true\",\"data\":{\"projects\":[]}}");
+        unknown("ok false", "{\"ok\":false,\"data\":" + validData + "}");
+        unknown("ok missing", "{\"data\":" + validData + "}");
+        unknown("ok is a string", "{\"ok\":\"true\",\"data\":" + validData + "}");
         unknown("data missing", "{\"ok\":true}");
-        unknown("data null", "{\"ok\":true,\"data\":null}");
-        unknown("data not object", "{\"ok\":true,\"data\":[]}");
-        unknown("projects missing", "{\"ok\":true,\"data\":{}}");
-        unknown("projects not array", status("{}"));
-        unknown("project not object", status("[1]"));
-        unknown("project without runs", "{\"ok\":true,\"data\":{\"projects\":[{}]}}");
-        unknown("runs not array", status("[" + project("\"x\"") + "]"));
-        unknown("run not object", runStatus("\"queued\""));
-        unknown("run without state", runStatus("{\"stale\":false}"));
-        unknown("state not string", runStatus("{\"state\":1}"));
-        unknown("state null", runStatus("{\"state\":null}"));
-        unknown("accepted without stale",
-                runStatus("{\"state\":\"accepted\",\"head_sha\":\"a\",\"base_sha\":\"a\"}"));
-        unknown("unchecked stale not boolean",
-                runStatus("{\"state\":\"unchecked\",\"head_sha\":\"a\",\"base_sha\":\"a\",\"stale\":\"no\"}"));
-        unknown("accepted without head_sha",
-                runStatus("{\"state\":\"accepted\",\"base_sha\":\"a\",\"stale\":false}"));
-        unknown("accepted base_sha not string",
-                runStatus("{\"state\":\"accepted\",\"head_sha\":\"a\",\"base_sha\":null,\"stale\":false}"));
-        unknown("bad run after a busy one",
-                runStatus(simpleRun("queued") + ",{}"));
+        unknown("data null", data("null"));
+        unknown("data not object", data("[]"));
+        unknown("overall missing", data("{\"projects\":[]}"));
+        unknown("overall null", data("{\"overall\":null}"));
+        unknown("overall not object", data("{\"overall\":true}"));
+        unknown("running missing", data("{\"overall\":{\"needs_attention\":false}}"));
+        unknown("needs_attention missing", data("{\"overall\":{\"running\":false}}"));
+        unknown("running null", overall("null", "false"));
+        unknown("running a string", overall("\"true\"", "false"));
+        unknown("running a number", overall("1", "false"));
+        unknown("needs_attention null", overall("true", "null"));
+        unknown("needs_attention a string", overall("false", "\"no\""));
         unknown("deeply nested", repeat("[", 100000));
 
         Lamp lamp = Lamp.unknown();
@@ -140,29 +105,13 @@ public final class LampTest {
 
     // ---- helpers ----------------------------------------------------------
 
-    private static String status(String projects) {
-        return "{\"ok\":true,\"data\":{\"projects\":" + projects + "}}";
+    private static String data(String data) {
+        return "{\"ok\":true,\"data\":" + data + "}";
     }
 
-    private static String project(String runs) {
-        return "{\"project\":\"p\",\"branch\":\"main\",\"runs\":" + runs + "}";
-    }
-
-    private static String runStatus(String runs) {
-        return status("[" + project("[" + runs + "]") + "]");
-    }
-
-    private static String oneRun(String state) {
-        return runStatus(simpleRun(state));
-    }
-
-    private static String simpleRun(String state) {
-        return run(state, "abc", "def", false);
-    }
-
-    private static String run(String state, String baseSha, String headSha, boolean stale) {
-        return "{\"state\":\"" + state + "\",\"stale\":" + stale
-                + ",\"base_sha\":\"" + baseSha + "\",\"head_sha\":\"" + headSha + "\"}";
+    private static String overall(String running, String needsAttention) {
+        return data("{\"overall\":{\"running\":" + running
+                + ",\"needs_attention\":" + needsAttention + "}}");
     }
 
     private static void expect(String name, String body, Lamp.Kind kind, boolean attention) {

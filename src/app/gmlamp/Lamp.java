@@ -1,22 +1,10 @@
 package app.gmlamp;
 
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /** What the widget shows: the lamp colour and whether the attention ring is on. */
 final class Lamp {
     enum Kind { RUNNING, IDLE, UNKNOWN }
-
-    private static final Set<String> BUSY_STATES = setOf(
-            "queued", "changing", "checking", "landing", "waiting_gate", "running");
-    private static final Set<String> DONE_STATES = setOf(
-            "merged", "cancelled", "superseded");
-    private static final Set<String> SETTLES_WHEN_MERGED_STATES = setOf(
-            "accepted", "unchecked");
 
     private static final Lamp UNKNOWN = new Lamp(Kind.UNKNOWN, false);
 
@@ -32,7 +20,11 @@ final class Lamp {
         return UNKNOWN;
     }
 
-    /** Reads a {@code gm --json status} body. Never throws; any failure is unknown. */
+    /**
+     * Reads a {@code gm --json status} body. Only {@code ok} and {@code data.overall} matter:
+     * gm decides what counts as running or needing attention. Never throws; any failure is
+     * unknown.
+     */
     static Lamp fromJson(String body) {
         try {
             return read(Json.parse(body));
@@ -47,59 +39,10 @@ final class Lamp {
         if (!Boolean.TRUE.equals(top.get("ok"))) {
             throw new Malformed();
         }
-        Map<String, Object> data = asObject(top.get("data"));
-        boolean busy = false;
-        boolean attention = false;
-        for (Object projectValue : listOrNull(data, "projects")) {
-            Map<String, Object> project = asObject(projectValue);
-            for (Object runValue : listOrNull(project, "runs")) {
-                Map<String, Object> run = asObject(runValue);
-                String state = asString(run.get("state"));
-                boolean runBusy = BUSY_STATES.contains(state);
-                busy |= runBusy;
-                attention |= needsAttention(run, state, runBusy);
-            }
-        }
-        return new Lamp(busy ? Kind.RUNNING : Kind.IDLE, attention);
-    }
-
-    private static boolean needsAttention(Map<String, Object> run, String state, boolean busy)
-            throws Malformed {
-        if (state.equals("waiting_gate")) {
-            return true;
-        }
-        return !busy && !isSettled(run, state);
-    }
-
-    private static boolean isSettled(Map<String, Object> run, String state) throws Malformed {
-        if (DONE_STATES.contains(state)) {
-            return true;
-        }
-        if (SETTLES_WHEN_MERGED_STATES.contains(state)) {
-            String head = asString(run.get("head_sha"));
-            String base = asString(run.get("base_sha"));
-            Object stale = run.get("stale");
-            if (!(stale instanceof Boolean)) {
-                throw new Malformed();
-            }
-            return head.equals(base) && !((Boolean) stale);
-        }
-        return false;
-    }
-
-    /** A present {@code null} is an empty list; a missing field is malformed. */
-    private static List<?> listOrNull(Map<String, Object> object, String key) throws Malformed {
-        if (!object.containsKey(key)) {
-            throw new Malformed();
-        }
-        Object value = object.get(key);
-        if (value == null) {
-            return Collections.emptyList();
-        }
-        if (!(value instanceof List)) {
-            throw new Malformed();
-        }
-        return (List<?>) value;
+        Map<String, Object> overall = asObject(asObject(top.get("data")).get("overall"));
+        boolean running = asBoolean(overall.get("running"));
+        boolean attention = asBoolean(overall.get("needs_attention"));
+        return new Lamp(running ? Kind.RUNNING : Kind.IDLE, attention);
     }
 
     @SuppressWarnings("unchecked")
@@ -110,15 +53,11 @@ final class Lamp {
         return (Map<String, Object>) value;
     }
 
-    private static String asString(Object value) throws Malformed {
-        if (!(value instanceof String)) {
+    private static boolean asBoolean(Object value) throws Malformed {
+        if (!(value instanceof Boolean)) {
             throw new Malformed();
         }
-        return (String) value;
-    }
-
-    private static Set<String> setOf(String... values) {
-        return Collections.unmodifiableSet(new HashSet<>(Arrays.asList(values)));
+        return (Boolean) value;
     }
 
     private static final class Malformed extends Exception {

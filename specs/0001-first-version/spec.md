@@ -76,30 +76,25 @@ relies on:
 {
   "ok": true,
   "data": {
-    "projects": [
-      {
-        "project": "...",
-        "branch": "...",
-        "runs": [
-          { "state": "...", "stale": false, "base_sha": "...", "head_sha": "...", "...": "..." }
-        ]
-      }
-    ]
+    "overall": { "running": true, "needs_attention": false },
+    "...": "..."
   }
 }
 ```
 
-gmlamp ignores every field it does not name in this spec.
+gmlamp ignores every field it does not name in this spec, including
+`data.projects` and the runs inside it. gm decides which run states mean
+running and which need attention; gmlamp holds no such rules.
 
 ## 4. Lamp state
 
 The result of reading the status is one of:
 
-| Lamp  | Meaning                                   | Ring allowed |
-|-------|-------------------------------------------|--------------|
-| green | at least one run is busy (RUNNING)        | yes          |
-| red   | status is known and no run is busy (IDLE) | yes          |
-| grey  | status is unknown (UNKNOWN)               | never        |
+| Lamp  | Meaning                                       | Ring allowed |
+|-------|-----------------------------------------------|--------------|
+| green | `overall.running` is `true` (RUNNING)         | yes          |
+| red   | `overall.running` is `false` (IDLE)           | yes          |
+| grey  | status is unknown (UNKNOWN)                   | never        |
 
 Plus one yes/no fact, **attention**, which draws the orange ring. When
 the lamp is grey, attention is always no.
@@ -109,51 +104,17 @@ In code: `Lamp.fromJson(String body)` returns a small value holding a
 throws; every failure becomes `UNKNOWN` with no attention. A separate
 `Lamp.unknown()` gives the same value for network failures.
 
-### 4.1 Run states
+### 4.1 Running (green or red lamp)
 
-gm reports these run states: `queued`, `changing`, `checking`,
-`landing`, `waiting_gate`, `running` (legacy), `accepted`, `unchecked`,
-`rejected`, `errored`, `failed`, `merged`, `cancelled`, `superseded`.
+The lamp is **green** if `data.overall.running` is `true` and **red** if
+it is `false`.
 
-### 4.2 Busy (green lamp)
+### 4.2 Attention (orange ring)
 
-A run is **busy** if its `state` is one of:
-`queued`, `changing`, `checking`, `landing`, `waiting_gate`, `running`.
+The ring shows if `data.overall.needs_attention` is `true` and is hidden
+if it is `false`. Green and ring can appear together.
 
-This matches gm's `runstate.Busy`.
-
-The lamp is **green** if any run in any project is busy. Otherwise it is
-**red**.
-
-### 4.3 Settled
-
-A run is **settled** if either:
-
-- its `state` is `merged`, `cancelled`, or `superseded`; or
-- its `state` is `accepted` or `unchecked`, **and** `head_sha` equals
-  `base_sha`, **and** `stale` is `false`.
-
-### 4.4 Attention (orange ring)
-
-A run **needs attention** if either:
-
-- its `state` is `waiting_gate`; or
-- it is **not busy and not settled**.
-
-The ring shows if any run in any project needs attention. So these all
-show the ring:
-
-- `rejected`, `errored`, `failed`;
-- `accepted` or `unchecked` with `head_sha` different from `base_sha`
-  (changes still to merge);
-- `accepted` or `unchecked` with `stale` true;
-- `waiting_gate`;
-- any state not listed in 4.1 (gmlamp cannot vouch that it is fine).
-
-This mirrors the dashboard's "Needs you", except that the ring also shows
-while other work is running. Green and ring can appear together.
-
-### 4.5 Unknown (grey lamp, no ring)
+### 4.3 Unknown (grey lamp, no ring)
 
 The result is UNKNOWN if any of these happen:
 
@@ -162,23 +123,12 @@ The result is UNKNOWN if any of these happen:
 - the body is not valid JSON;
 - the top level is not an object, or `ok` is not exactly `true`;
 - `data` is missing or not an object;
-- `data.projects` is missing, or is neither an array nor `null`;
-- a project is not an object, or its `runs` is missing, or is neither
-  an array nor `null`;
-- a run is not an object, or its `state` is missing or not a string;
-- a run whose `state` is `accepted` or `unchecked` has `head_sha` or
-  `base_sha` missing or not a string, or `stale` missing or not a
-  boolean.
+- `data.overall` is missing or not an object;
+- `overall.running` or `overall.needs_attention` is missing or not a
+  boolean (including `null`).
 
-`null` for `data.projects` or a project's `runs` means an empty list:
-the field is present and explicitly holds nothing, which is how a Go
-JSON encoder writes a list that was never filled. A *missing* field is different: nothing in the contract says
-what it means, so it is unknown. An empty project list is a known state:
-red lamp, no ring.
-
-The rule about accepted and unchecked runs is deliberate too: without
-those three fields gmlamp cannot tell whether such a run is settled, so
-it shows grey rather than guess a ring or its absence.
+gmlamp never fills in a missing field with a guess; it shows grey rather
+than a lamp colour or ring it cannot back up.
 
 ## 5. Look
 
@@ -305,23 +255,15 @@ JUnit), prints each failure, and exits non-zero if any check failed.
 
 `LampTest` covers at least:
 
-- each busy state alone -> green; `waiting_gate` alone -> green with ring;
-- `merged`, `cancelled`, `superseded` alone -> red, no ring;
-- `accepted` and `unchecked` with equal SHAs and `stale` false -> red,
-  no ring;
-- `accepted` and `unchecked` with different SHAs -> red with ring;
-- `accepted` and `unchecked` with `stale` true -> red with ring;
-- `rejected`, `errored`, `failed` -> red with ring;
-- an unlisted state such as `"mystery"` -> red with ring;
-- a busy run in one project and a `rejected` run in another -> green
-  with ring;
-- empty `projects`, `projects: null`, and a project with `runs: null`
-  -> red, no ring;
-- each unknown rule in 4.5 that does not need the network -> grey, no
+- all four combinations of `running` and `needs_attention` -> green or
+  red, with or without ring;
+- `data.projects` and its runs are ignored: runs that look busy, failed,
+  or malformed do not change the result, and a missing `projects` is
+  fine;
+- each unknown rule in 4.3 that does not need the network -> grey, no
   ring (including `ok: false`, missing `ok`, missing `data`, missing
-  `projects`, a project without `runs` such as
-  `{"ok":true,"data":{"projects":[{}]}}`, invalid JSON, empty body, run
-  without `state`, accepted run without `stale`);
+  `overall`, missing `running` or `needs_attention`, either one `null`
+  or not a boolean, invalid JSON, empty body);
 - `Json.parse` on strings with escapes and `\uXXXX`, nested arrays and
   objects, numbers, and rejection of trailing garbage.
 
@@ -376,8 +318,7 @@ After sideloading, with Tailscale on:
 
 1. Add the widget. It shows the tile and a lamp with the G, and no text.
 2. The lamp colour and ring match the dashboard (green if anything is
-   working; ring if "Needs you" is not empty, or if something is
-   `waiting_gate`).
+   working; ring if gm reports that something needs attention).
 3. Tap it: the dashboard opens in the browser.
 4. Turn Tailscale off, remove and re-add the widget: the lamp is grey
    with no ring.
