@@ -8,6 +8,7 @@ import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.SystemClock;
 import android.view.View;
@@ -22,6 +23,9 @@ import java.nio.charset.StandardCharsets;
 
 /** The 1x1 home-screen lamp: fetches gm's status and draws the lamp and ring. */
 public final class LampWidget extends AppWidgetProvider {
+
+    static final String PREFS_NAME = "gmlamp";
+    static final String KEY_DASHBOARD_URL = "dashboard_url";
 
     private static final int TIMEOUT_MILLIS = 4000;
 
@@ -83,8 +87,9 @@ public final class LampWidget extends AppWidgetProvider {
         Context appContext = context.getApplicationContext();
         new Thread(() -> {
             try {
-                Lamp lamp = fetchLamp(appContext.getString(R.string.status_url));
-                manager.updateAppWidget(widgetIds, draw(appContext, lamp));
+                String dashboardUrl = dashboardUrl(appContext);
+                Lamp lamp = fetchLamp(GmUrl.statusUrl(dashboardUrl));
+                manager.updateAppWidget(widgetIds, draw(appContext, lamp, dashboardUrl));
             } finally {
                 pending.finish();
             }
@@ -126,11 +131,11 @@ public final class LampWidget extends AppWidgetProvider {
         return new String(out.toByteArray(), StandardCharsets.UTF_8);
     }
 
-    private static RemoteViews draw(Context context, Lamp lamp) {
+    private static RemoteViews draw(Context context, Lamp lamp, String dashboardUrl) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget);
         views.setImageViewResource(R.id.lamp, lampDrawable(lamp.kind));
         views.setViewVisibility(R.id.ring, lamp.attention ? View.VISIBLE : View.GONE);
-        views.setOnClickPendingIntent(R.id.root, openDashboard(context));
+        views.setOnClickPendingIntent(R.id.root, openDashboard(context, dashboardUrl));
         return views;
     }
 
@@ -145,9 +150,25 @@ public final class LampWidget extends AppWidgetProvider {
         }
     }
 
-    private static PendingIntent openDashboard(Context context) {
-        Uri dashboard = Uri.parse(context.getString(R.string.dashboard_url));
-        Intent intent = new Intent(Intent.ACTION_VIEW, dashboard);
-        return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE);
+    static SharedPreferences prefs(Context context) {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+    }
+
+    /** The stored Gitomat URL, or the default if none is stored or it is not valid. */
+    static String dashboardUrl(Context context) {
+        String fallback = context.getString(R.string.dashboard_url);
+        String stored = prefs(context).getString(KEY_DASHBOARD_URL, fallback);
+        return GmUrl.statusUrl(stored) == null ? fallback : stored;
+    }
+
+    // Shared by the widget tap and (later) every notification. Intents with different URLs give
+    // different PendingIntents, so FLAG_UPDATE_CURRENT never rewrites one already handed out.
+    // Intent filters match schemes case-sensitively, so "HTTPS://h/" must become "https://h/"
+    // before a browser will resolve it.
+    static PendingIntent openDashboard(Context context, String dashboardUrl) {
+        Uri uri = Uri.parse(dashboardUrl).normalizeScheme();
+        Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+        return PendingIntent.getActivity(context, 0, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 }

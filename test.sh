@@ -13,8 +13,11 @@ javac --release 11 -d build/test \
     src/app/gmlamp/Json.java \
     src/app/gmlamp/Lamp.java \
     src/app/gmlamp/Refresh.java \
+    src/app/gmlamp/GmUrl.java \
     test/app/gmlamp/LampTest.java \
-    test/app/gmlamp/LayoutTest.java
+    test/app/gmlamp/LayoutTest.java \
+    test/app/gmlamp/GmUrlTest.java
 
 java -cp build/test app.gmlamp.LampTest
 java -cp build/test app.gmlamp.LayoutTest
+java -cp build/test app.gmlamp.GmUrlTest
