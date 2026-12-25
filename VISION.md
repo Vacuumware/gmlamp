@@ -30,6 +30,9 @@ https://gitomat.anaconda-richter.ts.net/
 - From the runs in that JSON it works out the two facts above and draws
   the lamp.
 - gm owns the `/status.json` endpoint. gmlamp only reads it.
+- A small settings screen, opened from the app icon, holds the Gitomat
+  URL and the opt-in alert switches (off by default, with OS-controlled
+  sound and quiet hours).
 
 ## Core philosophy
 
@@ -48,9 +51,8 @@ https://gitomat.anaconda-richter.ts.net/
 gmlamp will never:
 
 - Control, change, or send commands to gm.
-- Send notifications, sounds, or vibrations of its own.
-- Become a general dashboard, list runs, or show details. The browser
-  dashboard does that.
+- Become a general dashboard or list runs. The browser dashboard does
+  that.
 - Require an account, a cloud service, or any server other than gm's own
   dashboard.
 - Collect analytics or send data anywhere.
