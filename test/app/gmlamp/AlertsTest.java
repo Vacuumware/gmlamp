@@ -29,6 +29,7 @@ public final class AlertsTest {
         notPostable();
         urlChanged();
         postFailed();
+        graceOptions();
 
         System.out.println(checks + " checks, " + failures + " failed");
         if (failures > 0) {
@@ -332,6 +333,23 @@ public final class AlertsTest {
 
         d = Alerts.decide(action, back, URL_B, Lamp.Kind.IDLE, Arrays.asList(k), ALL, T0 + MIN);
         check("url changed + failed post: next decide posts k again", onlyPost(d, Alerts.Kind.ACTION, k));
+    }
+
+    // ---- Grace options ----------------------------------------------------
+
+    private static void graceOptions() {
+        check("idle options", Arrays.equals(new int[] {0, 5, 15, 30}, Alerts.IDLE_GRACE_OPTIONS));
+        check("unreachable options", Arrays.equals(new int[] {5, 15, 30}, Alerts.UNREACHABLE_GRACE_OPTIONS));
+        check("idle default is an option", Alerts.IDLE_GRACE_OPTIONS[Alerts.graceIndex(Alerts.IDLE_GRACE_OPTIONS,
+                Alerts.DEFAULT_IDLE_GRACE_MIN, -1)] == 5);
+        check("unreachable default is an option", Alerts.UNREACHABLE_GRACE_OPTIONS[Alerts.graceIndex(
+                Alerts.UNREACHABLE_GRACE_OPTIONS, Alerts.DEFAULT_UNREACHABLE_GRACE_MIN, -1)] == 15);
+        check("graceIndex finds first", Alerts.graceIndex(Alerts.IDLE_GRACE_OPTIONS, 0, 5) == 0);
+        check("graceIndex finds last", Alerts.graceIndex(Alerts.IDLE_GRACE_OPTIONS, 30, 5) == 3);
+        check("graceIndex unknown value gives fallback",
+                Alerts.graceIndex(Alerts.UNREACHABLE_GRACE_OPTIONS, 0, 15) == 1);
+        check("graceIndex fallback before value",
+                Alerts.graceIndex(Alerts.IDLE_GRACE_OPTIONS, 7, 0) == 0);
     }
 
     // ---- Helpers ----------------------------------------------------------

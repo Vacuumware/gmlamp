@@ -5,4 +5,18 @@
     <string name="url_label">Gitomat URL</string>
     <string name="save">Save</string>
     <string name="url_error">Enter an http:// or https:// URL</string>
+
+    <string name="notifications_heading">Notifications</string>
+    <string name="switch_idle">Idle (red)</string>
+    <string name="switch_unreachable">Unreachable (gray)</string>
+    <string name="switch_action">Action needed</string>
+    <string name="grace_minutes">%d min</string>
+    <string name="system_notification_settings">System notification settings</string>
+
+    <string name="channel_idle">Idle</string>
+    <string name="channel_unreachable">Unreachable</string>
+    <string name="channel_action">Action needed</string>
+    <string name="title_idle">Gitomat is idle</string>
+    <string name="title_unreachable">Gitomat unreachable</string>
+    <string name="title_action">Action needed</string>
 </resources>

@@ -28,5 +28,58 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/save" />
+
+        <!-- The controls below set saveEnabled="false" so a recreated activity shows the stored
+             settings, rather than restoring a switch the user turned on while the permission
+             dialog was open. -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="@string/notifications_heading"
+            android:textAppearance="?android:attr/textAppearanceMedium" />
+
+        <Switch
+            android:id="@+id/notify_idle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:saveEnabled="false"
+            android:text="@string/switch_idle" />
+
+        <Spinner
+            android:id="@+id/idle_grace"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:saveEnabled="false" />
+
+        <Switch
+            android:id="@+id/notify_unreachable"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:saveEnabled="false"
+            android:text="@string/switch_unreachable" />
+
+        <Spinner
+            android:id="@+id/unreachable_grace"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:saveEnabled="false" />
+
+        <Switch
+            android:id="@+id/notify_action"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:saveEnabled="false"
+            android:text="@string/switch_action" />
+
+        <Button
+            android:id="@+id/system_settings"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/system_notification_settings" />
     </LinearLayout>
 </ScrollView>

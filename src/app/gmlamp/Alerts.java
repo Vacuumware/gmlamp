@@ -13,9 +13,30 @@ final class Alerts {
     static final String IDLE_TEXT = "No run is working.";
     static final String UNREACHABLE_TEXT = "Can't read status. Is Tailscale on?";
 
+    /** The idle grace delays offered on the settings screen, in minutes. */
+    static final int[] IDLE_GRACE_OPTIONS = {0, 5, 15, 30};
+    static final int DEFAULT_IDLE_GRACE_MIN = 5;
+    /** The unreachable grace delays offered on the settings screen, in minutes. */
+    static final int[] UNREACHABLE_GRACE_OPTIONS = {5, 15, 30};
+    static final int DEFAULT_UNREACHABLE_GRACE_MIN = 15;
+
     private static final long MINUTE_MS = 60_000L;
 
     private Alerts() {
+    }
+
+    /** The position of {@code minutes} in {@code options}, or of {@code fallback} if it is not one of them. */
+    static int graceIndex(int[] options, int minutes, int fallback) {
+        int fallbackIndex = 0;
+        for (int i = 0; i < options.length; i++) {
+            if (options[i] == minutes) {
+                return i;
+            }
+            if (options[i] == fallback) {
+                fallbackIndex = i;
+            }
+        }
+        return fallbackIndex;
     }
 
     /** The alert switches HC sets on the settings screen. */
