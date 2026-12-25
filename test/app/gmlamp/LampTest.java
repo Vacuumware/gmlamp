@@ -4,7 +4,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
-/** Plain-Java tests for {@link Lamp} and {@link Json}. Run with {@code ./test.sh}. */
+/** Plain-Java tests for {@link Lamp}, {@link Json}, and {@link Refresh}. Run with {@code ./test.sh}. */
 public final class LampTest {
     private static int checks = 0;
     private static int failures = 0;
@@ -15,6 +15,8 @@ public final class LampTest {
         unknownStatus();
         jsonParsing();
         refreshDecisions();
+        fetchRetry();
+        supersededRefreshes();
 
         System.out.println(checks + " checks, " + failures + " failed");
         if (failures > 0) {
@@ -129,6 +131,29 @@ public final class LampTest {
 
         check("action name", "app.gmlamp.action.REFRESH".equals(Refresh.ACTION));
         check("interval about a minute", Refresh.INTERVAL_MILLIS == 60_000);
+    }
+
+    private static void fetchRetry() {
+        check("fetch deadline 20s", Refresh.FETCH_DEADLINE_MILLIS == 20_000);
+        check("attempt timeout 8s", Refresh.ATTEMPT_TIMEOUT_MILLIS == 8_000);
+        check("retry pause 1s", Refresh.RETRY_PAUSE_MILLIS == 1_000);
+
+        check("no retry when the lamp is known", !Refresh.shouldRetry(false, 20_000));
+        check("no retry when known, even at the edge", !Refresh.shouldRetry(false, 3_000));
+        check("retry when unknown with plenty of time", Refresh.shouldRetry(true, 19_000));
+        check("retry when unknown at exactly 3000 ms", Refresh.shouldRetry(true, 3_000));
+        check("no retry at 2999 ms", !Refresh.shouldRetry(true, 2_999));
+        check("no retry at 0 ms", !Refresh.shouldRetry(true, 0));
+        check("no retry past the deadline", !Refresh.shouldRetry(true, -500));
+    }
+
+    private static void supersededRefreshes() {
+        int a = Refresh.begin();
+        check("a lone refresh is the latest", Refresh.isLatest(a));
+        int b = Refresh.begin();
+        check("an older refresh is superseded by a newer one", !Refresh.isLatest(a));
+        check("the newer refresh is the latest", Refresh.isLatest(b));
+        check("ids increase", b > a);
     }
 
     // ---- helpers ----------------------------------------------------------

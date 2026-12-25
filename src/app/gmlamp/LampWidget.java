@@ -20,14 +20,13 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** The 1x1 home-screen lamp: fetches gm's status and draws the lamp and ring. */
 public final class LampWidget extends AppWidgetProvider {
 
     static final String PREFS_NAME = "gmlamp";
     static final String KEY_DASHBOARD_URL = "dashboard_url";
-
-    private static final int TIMEOUT_MILLIS = 4000;
 
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] widgetIds) {
@@ -85,34 +84,90 @@ public final class LampWidget extends AppWidgetProvider {
     private void refresh(Context context, AppWidgetManager manager, int[] widgetIds) {
         BroadcastReceiver.PendingResult pending = goAsync();
         Context appContext = context.getApplicationContext();
+        // Begun before the URL is read, so a refresh started by a settings save uses the new URL
+        // and supersedes every refresh still fetching the old one.
+        int id = Refresh.begin();
+        long deadline = SystemClock.elapsedRealtime() + Refresh.FETCH_DEADLINE_MILLIS;
         new Thread(() -> {
             try {
                 String dashboardUrl = dashboardUrl(appContext);
-                Lamp lamp = fetchLamp(GmUrl.statusUrl(dashboardUrl));
-                manager.updateAppWidget(widgetIds, draw(appContext, lamp, dashboardUrl));
+                String body = fetchBody(GmUrl.statusUrl(dashboardUrl), deadline);
+                Lamp lamp = Lamp.fromJson(body);
+                synchronized (Refresh.LOCK) {
+                    if (Refresh.isLatest(id)) {
+                        manager.updateAppWidget(widgetIds, draw(appContext, lamp, dashboardUrl));
+                    }
+                }
             } finally {
                 pending.finish();
             }
         }).start();
     }
 
-    private static Lamp fetchLamp(String statusUrl) {
+    /** The status body, or null if neither attempt got one before the deadline. */
+    private static String fetchBody(String statusUrl, long deadline) {
+        String body = attempt(statusUrl, deadline);
+        boolean unknown = Lamp.fromJson(body).kind == Lamp.Kind.UNKNOWN;
+        if (!Refresh.shouldRetry(unknown, deadline - SystemClock.elapsedRealtime())) {
+            return body;
+        }
+        try {
+            Thread.sleep(Refresh.RETRY_PAUSE_MILLIS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return body;
+        }
+        return attempt(statusUrl, deadline);
+    }
+
+    // The connect and read timeouts bound neither DNS nor the whole download, so the request runs
+    // on a worker that is abandoned at the deadline. Its connection is closed to free a stuck
+    // read; a worker stuck in DNS cannot be stopped and ends by itself, its result unread.
+    private static String attempt(String statusUrl, long deadline) {
+        AtomicReference<HttpURLConnection> connection = new AtomicReference<>();
+        String[] body = new String[1];
+        Thread worker = new Thread(() -> body[0] = get(statusUrl, connection));
+        worker.setDaemon(true);
+        worker.start();
+        try {
+            long remaining = deadline - SystemClock.elapsedRealtime();
+            // join(0) would wait forever.
+            if (remaining > 0) {
+                worker.join(remaining);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        if (worker.isAlive()) {
+            HttpURLConnection stuck = connection.get();
+            if (stuck != null) {
+                stuck.disconnect();
+            }
+            return null;
+        }
+        // join() returning with the worker dead makes its write to body[0] visible here.
+        return body[0];
+    }
+
+    /** One GET: the UTF-8 body on 200, otherwise null. */
+    private static String get(String statusUrl, AtomicReference<HttpURLConnection> published) {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(statusUrl).openConnection();
+            published.set(connection);
             connection.setRequestMethod("GET");
-            connection.setConnectTimeout(TIMEOUT_MILLIS);
-            connection.setReadTimeout(TIMEOUT_MILLIS);
+            connection.setConnectTimeout(Refresh.ATTEMPT_TIMEOUT_MILLIS);
+            connection.setReadTimeout(Refresh.ATTEMPT_TIMEOUT_MILLIS);
             // A redirect is a non-200 answer from gm and must show unknown, not the target's body.
             connection.setInstanceFollowRedirects(false);
             if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
-                return Lamp.unknown();
+                return null;
             }
             try (InputStream in = connection.getInputStream()) {
-                return Lamp.fromJson(readUtf8(in));
+                return readUtf8(in);
             }
         } catch (Exception e) {
-            return Lamp.unknown();
+            return null;
         } finally {
             if (connection != null) {
                 connection.disconnect();
