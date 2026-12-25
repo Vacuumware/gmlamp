@@ -92,6 +92,31 @@ is `https://gitomat.anaconda-richter.ts.net/`.
 - Saving a valid URL, or just opening the settings screen, refreshes
   the widget straight away.
 
+## Alerts
+
+The settings screen also has a **Notifications** section with three
+opt-in alerts. All three are off by default, and a new install asks
+for nothing.
+
+- **Idle (red):** nothing has been running for the chosen delay
+  (0, 5, 15, or 30 minutes).
+- **Unreachable (gray):** gmlamp could not read the status for the
+  chosen delay (5, 15, or 30 minutes). Is Tailscale on?
+- **Action needed:** a run is `passed`, `unvalidated`, `failed`, or
+  `error`. It alerts again only when a new run (or a new state) appears.
+
+Each alert goes away by itself when its condition ends. Tapping one
+opens the Gitomat URL. On Android 13 and later, turning a switch on
+asks for the notification permission.
+
+Alerts are only checked when the widget refreshes, so they need the
+widget on the home screen. While the phone sleeps they may arrive late.
+
+Sound, vibration, and quiet hours are set in Android's own
+notification settings, not in gmlamp. **System notification settings**
+on the settings screen opens them. Each alert has its own channel
+there.
+
 ## How status reaches the widget
 
 - Tailscale must be on: the dashboard is on HC's tailnet.
