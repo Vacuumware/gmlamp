@@ -4,19 +4,23 @@
 
 gmlamp is a lamp for Gitomat (gm) on HC's Android home screen.
 
-One look tells HC two things:
+One look tells HC three things:
 
 - **Is work happening?** The lamp is green when at least one gm run is
   active in any project (for example queued, changing, checking, or
-  landing). It is red when nothing is running.
+  landing). It is blue when nothing is running and nothing is wrong.
+- **Is something broken?** The lamp is red when gm reports an error (for
+  example an errored run, a run log gm cannot read, a project problem,
+  or a stopped gm daemon). Red outranks green and blue.
 - **Does something need me?** An orange ring appears around the lamp when
-  a run needs HC's attention (for example accepted runs waiting to be
-  merged, stale accepted runs, failed reviews, or errored runs). No ring
-  when nothing needs attention.
+  a run needs HC's attention (for example passed runs waiting to be
+  merged, stale runs, failed runs, or errored runs). The ring is
+  independent of the colour and can go with blue, green, or red. No
+  ring when nothing needs attention.
 
-If gmlamp cannot get or understand gm's status, it shows a distinct
-"unknown" look (for example a grey lamp). It never shows a green, a red,
-or an attention ring (or the absence of one) it cannot back up.
+If gmlamp cannot get or understand gm's status, the lamp is grey with
+no ring. It never shows a colour or an attention ring (or the absence
+of one) it cannot back up.
 
 Tapping the lamp opens the Gitomat dashboard in the browser:
 https://gitomat.anaconda-richter.ts.net/
@@ -27,8 +31,9 @@ https://gitomat.anaconda-richter.ts.net/
 - It periodically fetches
   https://gitomat.anaconda-richter.ts.net/status.json over HC's Tailscale
   tailnet. That URL returns the same JSON as `gm --json status`.
-- From the runs in that JSON it works out the two facts above and draws
-  the lamp.
+- From gm's own summary in that JSON it reads the three facts above and
+  draws the lamp. gm decides what counts as running, broken, or needing
+  attention.
 - gm owns the `/status.json` endpoint. gmlamp only reads it.
 - A small settings screen, opened from the app icon, holds the Gitomat
   URL and the opt-in alert switches (off by default, with OS-controlled
