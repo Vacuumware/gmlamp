@@ -17,8 +17,8 @@ final class Alerts {
     static final int[] IDLE_GRACE_OPTIONS = {0, 5, 15, 30};
     static final int DEFAULT_IDLE_GRACE_MIN = 5;
     /** The unreachable grace delays offered on the settings screen, in minutes. */
-    static final int[] UNREACHABLE_GRACE_OPTIONS = {5, 15, 30};
-    static final int DEFAULT_UNREACHABLE_GRACE_MIN = 15;
+    static final int[] UNREACHABLE_GRACE_OPTIONS = {1, 2, 5, 15};
+    static final int DEFAULT_UNREACHABLE_GRACE_MIN = 2;
 
     private static final long MINUTE_MS = 60_000L;
 
@@ -37,6 +37,16 @@ final class Alerts {
             }
         }
         return fallbackIndex;
+    }
+
+    /** {@code stored} if it is one of {@code options}, else {@code fallback}. */
+    static int graceMin(int[] options, int stored, int fallback) {
+        for (int option : options) {
+            if (option == stored) {
+                return stored;
+            }
+        }
+        return fallback;
     }
 
     /** The alert switches HC sets on the settings screen. */

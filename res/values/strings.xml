@@ -7,7 +7,7 @@
     <string name="url_error">Enter an http:// or https:// URL</string>
 
     <string name="notifications_heading">Notifications</string>
-    <string name="switch_idle">Idle (red)</string>
+    <string name="switch_idle">Idle (blue)</string>
     <string name="switch_unreachable">Unreachable (gray)</string>
     <string name="switch_action">Action needed</string>
     <string name="grace_minutes">%d min</string>

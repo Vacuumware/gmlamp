@@ -195,6 +195,20 @@ public final class AlertsTest {
         d = decide(unr15, d.state, Lamp.Kind.UNKNOWN, null, T0 + 38 * MIN);
         check("unreachable: posts again after a previous stretch ended",
                 onlyPost(d, Alerts.Kind.UNREACHABLE, Alerts.UNREACHABLE_TEXT));
+
+        Alerts.Settings unr2 = settings(false, 5, true, Alerts.DEFAULT_UNREACHABLE_GRACE_MIN, false);
+        d = decide(unr2, stateAt(URL_A), Lamp.Kind.UNKNOWN, null, T0);
+        d = decide(unr2, d.state, Lamp.Kind.UNKNOWN, null, T0 + 2 * MIN - 1);
+        check("unreachable default: no post at 1:59.999", d.changes.isEmpty() && !d.state.unreachableNotified);
+        d = decide(unr2, d.state, Lamp.Kind.UNKNOWN, null, T0 + 2 * MIN);
+        check("unreachable default: posts at exactly 2 min",
+                onlyPost(d, Alerts.Kind.UNREACHABLE, Alerts.UNREACHABLE_TEXT));
+
+        Alerts.Settings unr1 = settings(false, 5, true, 1, false);
+        d = decide(unr1, stateAt(URL_A), Lamp.Kind.UNKNOWN, null, T0);
+        d = decide(unr1, d.state, Lamp.Kind.UNKNOWN, null, T0 + MIN);
+        check("unreachable grace 1: posts at 1 min",
+                onlyPost(d, Alerts.Kind.UNREACHABLE, Alerts.UNREACHABLE_TEXT));
     }
 
     // ---- Alerts: action needed --------------------------------------------
@@ -352,17 +366,32 @@ public final class AlertsTest {
 
     private static void graceOptions() {
         check("idle options", Arrays.equals(new int[] {0, 5, 15, 30}, Alerts.IDLE_GRACE_OPTIONS));
-        check("unreachable options", Arrays.equals(new int[] {5, 15, 30}, Alerts.UNREACHABLE_GRACE_OPTIONS));
+        check("unreachable options", Arrays.equals(new int[] {1, 2, 5, 15}, Alerts.UNREACHABLE_GRACE_OPTIONS));
+        check("idle default", Alerts.DEFAULT_IDLE_GRACE_MIN == 5);
+        check("unreachable default", Alerts.DEFAULT_UNREACHABLE_GRACE_MIN == 2);
         check("idle default is an option", Alerts.IDLE_GRACE_OPTIONS[Alerts.graceIndex(Alerts.IDLE_GRACE_OPTIONS,
                 Alerts.DEFAULT_IDLE_GRACE_MIN, -1)] == 5);
         check("unreachable default is an option", Alerts.UNREACHABLE_GRACE_OPTIONS[Alerts.graceIndex(
-                Alerts.UNREACHABLE_GRACE_OPTIONS, Alerts.DEFAULT_UNREACHABLE_GRACE_MIN, -1)] == 15);
+                Alerts.UNREACHABLE_GRACE_OPTIONS, Alerts.DEFAULT_UNREACHABLE_GRACE_MIN, -1)] == 2);
         check("graceIndex finds first", Alerts.graceIndex(Alerts.IDLE_GRACE_OPTIONS, 0, 5) == 0);
         check("graceIndex finds last", Alerts.graceIndex(Alerts.IDLE_GRACE_OPTIONS, 30, 5) == 3);
         check("graceIndex unknown value gives fallback",
-                Alerts.graceIndex(Alerts.UNREACHABLE_GRACE_OPTIONS, 0, 15) == 1);
+                Alerts.graceIndex(Alerts.UNREACHABLE_GRACE_OPTIONS, 0, 15) == 3);
         check("graceIndex fallback before value",
                 Alerts.graceIndex(Alerts.IDLE_GRACE_OPTIONS, 7, 0) == 0);
+        check("graceIndex stored 30 selects unreachable default",
+                Alerts.graceIndex(Alerts.UNREACHABLE_GRACE_OPTIONS, 30, Alerts.DEFAULT_UNREACHABLE_GRACE_MIN) == 1);
+
+        int[] unr = Alerts.UNREACHABLE_GRACE_OPTIONS;
+        int[] idle = Alerts.IDLE_GRACE_OPTIONS;
+        check("graceMin unreachable 30 gives 2", Alerts.graceMin(unr, 30, 2) == 2);
+        check("graceMin unreachable 5 kept", Alerts.graceMin(unr, 5, 2) == 5);
+        check("graceMin unreachable 15 kept", Alerts.graceMin(unr, 15, 2) == 15);
+        check("graceMin unreachable 1 kept", Alerts.graceMin(unr, 1, 2) == 1);
+        check("graceMin unreachable 2 kept", Alerts.graceMin(unr, 2, 2) == 2);
+        check("graceMin idle 0 kept", Alerts.graceMin(idle, 0, 5) == 0);
+        check("graceMin idle 30 kept", Alerts.graceMin(idle, 30, 5) == 30);
+        check("graceMin idle 7 gives 5", Alerts.graceMin(idle, 7, 5) == 5);
     }
 
     // ---- Helpers ----------------------------------------------------------

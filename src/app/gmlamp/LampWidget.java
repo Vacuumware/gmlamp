@@ -165,10 +165,17 @@ public final class LampWidget extends AppWidgetProvider {
     private static Alerts.Settings alertSettings(SharedPreferences prefs) {
         return new Alerts.Settings(
                 prefs.getBoolean(KEY_NOTIFY_IDLE, false),
-                prefs.getInt(KEY_IDLE_GRACE_MIN, Alerts.DEFAULT_IDLE_GRACE_MIN),
+                storedGrace(prefs, KEY_IDLE_GRACE_MIN, Alerts.IDLE_GRACE_OPTIONS,
+                        Alerts.DEFAULT_IDLE_GRACE_MIN),
                 prefs.getBoolean(KEY_NOTIFY_UNREACHABLE, false),
-                prefs.getInt(KEY_UNREACHABLE_GRACE_MIN, Alerts.DEFAULT_UNREACHABLE_GRACE_MIN),
+                storedGrace(prefs, KEY_UNREACHABLE_GRACE_MIN, Alerts.UNREACHABLE_GRACE_OPTIONS,
+                        Alerts.DEFAULT_UNREACHABLE_GRACE_MIN),
                 prefs.getBoolean(KEY_NOTIFY_ACTION, false));
+    }
+
+    // An older version may have stored a grace that is no longer offered (unreachable 30).
+    private static int storedGrace(SharedPreferences prefs, String key, int[] options, int fallback) {
+        return Alerts.graceMin(options, prefs.getInt(key, fallback), fallback);
     }
 
     private static Alerts.State alertState(SharedPreferences prefs) {
