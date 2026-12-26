@@ -112,11 +112,10 @@ for nothing.
 There is no separate error alert. `error` runs are covered by
 **Action needed**.
 
-Each notification shows the lamp on its right side, in the colour it
-had when the notification was posted. Each alert goes away by itself
-when its condition ends. Tapping one opens the Gitomat URL. On
-Android 13 and later, turning a switch on asks for the notification
-permission.
+Each notification shows the gmlamp icon, a title, and a short line of
+text. Each alert goes away by itself when its condition ends. Tapping
+one opens the Gitomat URL. On Android 13 and later, turning a switch
+on asks for the notification permission.
 
 Alerts are only checked when the widget refreshes, so they need the
 widget on the home screen. While the phone sleeps they may arrive late.

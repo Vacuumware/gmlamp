@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Glow, lamp, and the G from g.xml. The outer group fits the G's 256 box onto the
+<!-- Halo, lamp, and the G from g.xml. The outer group fits the G's 256 box onto the
      lamp's 44-unit diameter (44/256), so the G sits on the lamp as it does on the widget. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -7,11 +7,10 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#2fbf5a"
-        android:fillAlpha="0.25"
+        android:fillColor="#1d2229"
         android:pathData="M54,24 A30,30 0 1,1 54,84 A30,30 0 1,1 54,24 Z" />
     <path
-        android:fillColor="#2fbf5a"
+        android:fillColor="#38414d"
         android:pathData="M54,32 A22,22 0 1,1 54,76 A22,22 0 1,1 54,32 Z" />
     <group
         android:translateX="32"

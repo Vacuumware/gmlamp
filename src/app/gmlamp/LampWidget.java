@@ -153,7 +153,7 @@ public final class LampWidget extends AppWidgetProvider {
                 continue;
             }
             try {
-                Notices.post(context, change.kind, change.text, dashboardUrl, lamp);
+                Notices.post(context, change.kind, change.text, dashboardUrl);
             } catch (RuntimeException e) {
                 // For example the permission was revoked since postable(): it was not sent, so
                 // the next refresh must try again.
@@ -296,7 +296,7 @@ public final class LampWidget extends AppWidgetProvider {
         return views;
     }
 
-    static int lampDrawable(Lamp.Kind kind) {
+    private static int lampDrawable(Lamp.Kind kind) {
         switch (kind) {
             case ERROR:
                 return R.drawable.lamp_red;

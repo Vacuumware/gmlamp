@@ -48,8 +48,10 @@ public final class LayoutTest {
                 ring != null && "gone".equals(attr(ring, "visibility")));
 
         palette();
+        brandIcon();
         ringInsideCircle();
         settingsScreen();
+        settingsHeader();
         urlDialog();
 
         System.out.println(checks + " checks, " + failures + " failed");
@@ -69,7 +71,26 @@ public final class LayoutTest {
         check("g path fill is #F6F3F2 (got " + fill + ")", "#F6F3F2".equalsIgnoreCase(fill));
     }
 
-    // A notification style that crops the badge to a circle must cut only the tile's corners.
+    // The brand icon is neutral dark slate, so it never clashes with the lamp colours in alerts.
+    private static void brandIcon() throws Exception {
+        expectColor("ic_launcher_background", "solid", "#252b33");
+        NodeList paths = parse("res/drawable/ic_launcher_foreground.xml")
+                .getElementsByTagName("path");
+        check("brand icon has halo, lamp, and G", paths.getLength() == 3);
+        String[] fills = {"#1d2229", "#38414d", "#F6F3F2"};
+        for (int i = 0; i < paths.getLength() && i < fills.length; i++) {
+            Element path = (Element) paths.item(i);
+            check("brand icon path " + i + " is " + fills[i],
+                    fills[i].equalsIgnoreCase(attr(path, "fillColor")));
+            check("brand icon path " + i + " is opaque", attr(path, "fillAlpha").isEmpty());
+        }
+        Element g = (Element) parse("res/drawable/g.xml").getElementsByTagName("path").item(0);
+        Element brandG = (Element) paths.item(2);
+        check("brand icon G is the widget's G", g != null && brandG != null
+                && attr(g, "pathData").equals(attr(brandG, "pathData")));
+    }
+
+    // The ring must stay round inside the tile, clear of its rounded corners.
     // The ring's stroke lies inside its oval, so the oval is its outer edge.
     private static void ringInsideCircle() throws Exception {
         Element ring = parse("res/drawable/ring.xml");
@@ -122,6 +143,36 @@ public final class LayoutTest {
         check("settings content is at most 600dp wide", maxWidth != null
                 && "settings_max_width".equals(maxWidth.getAttribute("name"))
                 && "600dp".equals(maxWidth.getTextContent().trim()));
+    }
+
+    // The settings screen opens with the app icon and name, before any setting row.
+    private static void settingsHeader() throws Exception {
+        Element content = null;
+        NodeList all = parse("res/layout/settings.xml").getElementsByTagName("*");
+        for (int i = 0; i < all.getLength(); i++) {
+            Element element = (Element) all.item(i);
+            if ("@+id/content".equals(attr(element, "id"))) {
+                content = element;
+            }
+        }
+        Element header = content == null ? null : firstChildElement(content);
+        check("settings header is the first row",
+                header != null && "@+id/header".equals(attr(header, "id")));
+        if (header == null) {
+            return;
+        }
+        Element icon = (Element) header.getElementsByTagName("ImageView").item(0);
+        check("header shows the launcher icon",
+                icon != null && "@mipmap/ic_launcher".equals(attr(icon, "src")));
+        if (icon != null) {
+            int side = dp(attr(icon, "layout_width"));
+            check("header icon is 40-48dp square", side >= 40 && side <= 48
+                    && attr(icon, "layout_width").equals(attr(icon, "layout_height")));
+            check("header icon is decorative", "no".equals(attr(icon, "importantForAccessibility")));
+        }
+        NodeList texts = header.getElementsByTagName("TextView");
+        check("header shows only the app name", texts.getLength() == 1
+                && "@string/app_name".equals(attr((Element) texts.item(0), "text")));
     }
 
     private static void urlDialog() throws Exception {
