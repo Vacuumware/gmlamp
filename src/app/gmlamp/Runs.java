@@ -19,6 +19,11 @@ final class Runs {
     private Runs() {
     }
 
+    /** Whether {@code key}, from {@link #needingYou}, is a {@code passed} run. */
+    static boolean isPassed(String key) {
+        return key.endsWith(DOT + "passed");
+    }
+
     /**
      * Returns one key {@code <project>/<run_id> · <state>} per run that needs HC, in JSON order,
      * or {@code null} if the runs cannot be read. Never throws.

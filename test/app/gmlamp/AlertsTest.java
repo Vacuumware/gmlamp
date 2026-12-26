@@ -3,8 +3,10 @@ package app.gmlamp;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /** Plain-Java tests for {@link Runs} and {@link Alerts}. Run with {@code ./test.sh}. */
@@ -26,6 +28,8 @@ public final class AlertsTest {
         idleRules();
         unreachableRules();
         actionRules();
+        passedGrace();
+        passedPersistence();
         notPostable();
         urlChanged();
         postFailed();
@@ -216,7 +220,7 @@ public final class AlertsTest {
     private static void actionRules() {
         Alerts.Settings on = settings(false, 5, false, 15, true);
         List<String> one = Arrays.asList("p/r1 \u00b7 failed");
-        List<String> two = Arrays.asList("p/r1 \u00b7 failed", "p/r2 \u00b7 passed");
+        List<String> two = Arrays.asList("p/r1 \u00b7 failed", "p/r2 \u00b7 unvalidated");
 
         Alerts.Decision d = decide(on, stateAt(URL_A), Lamp.Kind.IDLE, one, T0);
         check("action: first list posts single key", onlyPost(d, Alerts.Kind.ACTION, "p/r1 \u00b7 failed"));
@@ -257,6 +261,141 @@ public final class AlertsTest {
         d = decide(on, stateAt(URL_A), Lamp.Kind.IDLE, one, T0);
         d = decide(on, d.state, Lamp.Kind.IDLE, changedState, T0 + MIN);
         check("action: state change posts again", onlyPost(d, Alerts.Kind.ACTION, "p/r1 \u00b7 error"));
+    }
+
+    // ---- Alerts: passed grace ---------------------------------------------
+
+    private static void passedGrace() {
+        Alerts.Settings on = settings(false, 5, false, 15, true);
+        String p1 = "p/r1 \u00b7 passed";
+        String p2 = "p/r2 \u00b7 passed";
+        List<String> justP1 = Arrays.asList(p1);
+        List<String> none = Collections.emptyList();
+
+        check("passed grace is 5 min", Alerts.PASSED_GRACE_MIN == 5);
+
+        Alerts.Decision d = decide(on, stateAt(URL_A), Lamp.Kind.IDLE, justP1, T0);
+        check("passed: first sight does not post", d.changes.isEmpty() && d.state.actionNotified.isEmpty());
+        check("passed: first sight tracked at now", Long.valueOf(T0).equals(d.state.passedSince.get(p1)));
+
+        d = decide(on, d.state, Lamp.Kind.IDLE, justP1, T0 + 5 * MIN - 1);
+        check("passed: just before 5 min does not post", d.changes.isEmpty());
+        check("passed: timer kept", Long.valueOf(T0).equals(d.state.passedSince.get(p1)));
+
+        Alerts.Decision unreadable = decide(on, d.state, Lamp.Kind.UNKNOWN, null, T0 + 4 * MIN);
+        check("passed: unreadable keeps timestamps", unreadable.changes.isEmpty()
+                && Long.valueOf(T0).equals(unreadable.state.passedSince.get(p1)));
+
+        d = decide(on, unreadable.state, Lamp.Kind.IDLE, justP1, T0 + 5 * MIN);
+        check("passed: posts at exactly 5 min", onlyPost(d, Alerts.Kind.ACTION, p1));
+        check("passed: notified", set(justP1).equals(d.state.actionNotified));
+
+        d = decide(on, d.state, Lamp.Kind.IDLE, justP1, T0 + 6 * MIN);
+        check("passed: no repeat", d.changes.isEmpty());
+
+        Alerts.Decision merged = decide(on, d.state, Lamp.Kind.IDLE, none, T0 + 7 * MIN);
+        check("passed: merged cancels and clears", onlyCancel(merged, Alerts.Kind.ACTION)
+                && merged.state.passedSince.isEmpty() && merged.state.actionNotified.isEmpty());
+
+        // Independent timers.
+        d = decide(on, stateAt(URL_A), Lamp.Kind.IDLE, justP1, T0);
+        d = decide(on, d.state, Lamp.Kind.IDLE, Arrays.asList(p1, p2), T0 + 3 * MIN);
+        check("passed: second run timed from its own first sight", d.changes.isEmpty()
+                && Long.valueOf(T0).equals(d.state.passedSince.get(p1))
+                && Long.valueOf(T0 + 3 * MIN).equals(d.state.passedSince.get(p2)));
+        d = decide(on, d.state, Lamp.Kind.IDLE, Arrays.asList(p1, p2), T0 + 5 * MIN);
+        check("passed: only the first is due", onlyPost(d, Alerts.Kind.ACTION, p1)
+                && set(justP1).equals(d.state.actionNotified));
+        d = decide(on, d.state, Lamp.Kind.IDLE, Arrays.asList(p1, p2), T0 + 7 * MIN);
+        check("passed: second not yet due", d.changes.isEmpty());
+        d = decide(on, d.state, Lamp.Kind.IDLE, Arrays.asList(p1, p2), T0 + 8 * MIN);
+        check("passed: second posts when due", onlyPost(d, Alerts.Kind.ACTION, "2 runs need you"));
+
+        // Disappears before 5 minutes, then reappears.
+        d = decide(on, stateAt(URL_A), Lamp.Kind.IDLE, justP1, T0);
+        d = decide(on, d.state, Lamp.Kind.IDLE, none, T0 + 2 * MIN);
+        check("passed: gone early clears, no post", d.changes.isEmpty() && d.state.passedSince.isEmpty());
+        d = decide(on, d.state, Lamp.Kind.IDLE, justP1, T0 + 6 * MIN);
+        check("passed: reappears with a fresh timer", d.changes.isEmpty()
+                && Long.valueOf(T0 + 6 * MIN).equals(d.state.passedSince.get(p1)));
+        d = decide(on, d.state, Lamp.Kind.IDLE, justP1, T0 + 10 * MIN);
+        check("passed: fresh timer not due at 4 min", d.changes.isEmpty());
+        d = decide(on, d.state, Lamp.Kind.IDLE, justP1, T0 + 11 * MIN);
+        check("passed: fresh timer due at 5 min", onlyPost(d, Alerts.Kind.ACTION, p1));
+
+        // Leaves passed for another state.
+        d = decide(on, stateAt(URL_A), Lamp.Kind.IDLE, justP1, T0);
+        d = decide(on, d.state, Lamp.Kind.IDLE, Arrays.asList("p/r1 \u00b7 failed"), T0 + MIN);
+        check("passed: leaving passed clears timer, failed posts now",
+                onlyPost(d, Alerts.Kind.ACTION, "p/r1 \u00b7 failed") && d.state.passedSince.isEmpty());
+
+        // Clock went backwards.
+        d = decide(on, stateAt(URL_A), Lamp.Kind.IDLE, justP1, T0);
+        d = decide(on, d.state, Lamp.Kind.IDLE, justP1, T0 - 10 * MIN);
+        check("passed: clock backwards restarts timer", d.changes.isEmpty()
+                && Long.valueOf(T0 - 10 * MIN).equals(d.state.passedSince.get(p1)));
+
+        // Immediate states, alone and alongside a pending passed run.
+        for (String state : Arrays.asList("failed", "error", "unvalidated")) {
+            String k = "q/r9 \u00b7 " + state;
+            d = decide(on, stateAt(URL_A), Lamp.Kind.IDLE, Arrays.asList(k), T0);
+            check("immediate " + state + ": posts on first sight", onlyPost(d, Alerts.Kind.ACTION, k));
+
+            d = decide(on, stateAt(URL_A), Lamp.Kind.IDLE, justP1, T0);
+            d = decide(on, d.state, Lamp.Kind.IDLE, Arrays.asList(p1, k), T0 + MIN);
+            check("immediate " + state + " beside pending passed: posts only it",
+                    onlyPost(d, Alerts.Kind.ACTION, k) && set(Arrays.asList(k)).equals(d.state.actionNotified));
+            d = decide(on, d.state, Lamp.Kind.IDLE, Arrays.asList(p1, k), T0 + 5 * MIN);
+            check("immediate " + state + ": passed later due posts once",
+                    onlyPost(d, Alerts.Kind.ACTION, "2 runs need you"));
+            d = decide(on, d.state, Lamp.Kind.IDLE, Arrays.asList(p1, k), T0 + 6 * MIN);
+            check("immediate " + state + ": no repeat", d.changes.isEmpty());
+        }
+
+        // Only a pending passed run left: nothing is due, so the showing alert is cancelled.
+        d = decide(on, stateAt(URL_A), Lamp.Kind.IDLE, Arrays.asList("q/r9 \u00b7 failed", p1), T0);
+        check("pending passed not in text", onlyPost(d, Alerts.Kind.ACTION, "q/r9 \u00b7 failed"));
+        d = decide(on, d.state, Lamp.Kind.IDLE, justP1, T0 + MIN);
+        check("no due runs left cancels", onlyCancel(d, Alerts.Kind.ACTION)
+                && d.state.actionNotified.isEmpty() && d.state.passedSince.containsKey(p1));
+
+        d = decide(on, stateAt(URL_A), Lamp.Kind.IDLE, justP1, T0);
+        d = decide(settings(false, 5, false, 15, false), d.state, Lamp.Kind.IDLE, justP1, T0 + MIN);
+        check("passed: switch off clears timestamps", d.changes.isEmpty() && d.state.passedSince.isEmpty());
+
+        d = Alerts.decide(on, stateAt(URL_A), URL_A, Lamp.Kind.IDLE, justP1, NONE, T0);
+        d = Alerts.decide(on, d.state, URL_A, Lamp.Kind.IDLE, justP1, NONE, T0 + 5 * MIN);
+        check("passed not postable: timer kept, nothing posted", d.changes.isEmpty()
+                && Long.valueOf(T0).equals(d.state.passedSince.get(p1)) && d.state.actionNotified.isEmpty());
+        d = Alerts.decide(on, d.state, URL_A, Lamp.Kind.IDLE, justP1, ALL, T0 + 6 * MIN);
+        check("passed not postable: posts once postable", onlyPost(d, Alerts.Kind.ACTION, p1));
+
+        d = decide(on, stateAt(URL_A), Lamp.Kind.IDLE, justP1, T0);
+        d = decide(on, d.state, Lamp.Kind.IDLE, justP1, T0 + 5 * MIN);
+        Alerts.State back = Alerts.postFailed(d.state, d.changes.get(0));
+        check("passed postFailed: timer kept", Long.valueOf(T0).equals(back.passedSince.get(p1))
+                && back.actionNotified.isEmpty());
+        d = decide(on, back, Lamp.Kind.IDLE, justP1, T0 + 6 * MIN);
+        check("passed postFailed: retried", onlyPost(d, Alerts.Kind.ACTION, p1));
+
+        Alerts.State original = stateAt(URL_A);
+        original.passedSince.put(p1, T0);
+        Alerts.State copy = original.copy();
+        copy.passedSince.put(p2, T0);
+        check("copy has its own passedSince", original.passedSince.size() == 1
+                && Long.valueOf(T0).equals(copy.passedSince.get(p1)));
+
+        check("isPassed", Runs.isPassed(p1) && !Runs.isPassed("p/passed \u00b7 failed"));
+    }
+
+    private static void passedPersistence() {
+        Map<String, Long> since = new LinkedHashMap<>();
+        since.put("p/r1 \u00b7 passed", T0);
+        since.put("my proj/r 2 \u00b7 passed", T0 + MIN);
+        check("passedSince round trip", since.equals(Alerts.parsePassedSince(Alerts.formatPassedSince(since))));
+        check("passedSince missing after upgrade", Alerts.parsePassedSince(Collections.emptySet()).isEmpty());
+        check("passedSince bad entries skipped", Alerts.parsePassedSince(set(Arrays.asList(
+                "x p/r \u00b7 passed", "nospace", " p/r \u00b7 passed"))).isEmpty());
     }
 
     // ---- Alerts: not postable ---------------------------------------------
@@ -303,6 +442,7 @@ public final class AlertsTest {
         fromA.unreachableSince = T0 - 40 * MIN;
         fromA.unreachableNotified = true;
         fromA.actionNotified = set(Arrays.asList("p/r \u00b7 failed"));
+        fromA.passedSince.put("p/q \u00b7 passed", T0 - 2 * MIN);
 
         Alerts.Decision d = Alerts.decide(all, fromA, URL_B, Lamp.Kind.IDLE, null, ALL, T0);
         check("url changed: cancels all three", d.changes.size() == 3
@@ -311,7 +451,7 @@ public final class AlertsTest {
                 && isCancel(d.changes.get(2), Alerts.Kind.ACTION));
         check("url changed: idle restarts now", d.state.idleSince == T0 && !d.state.idleNotified);
         check("url changed: rest reset", d.state.unreachableSince == 0 && !d.state.unreachableNotified
-                && d.state.actionNotified.isEmpty());
+                && d.state.actionNotified.isEmpty() && d.state.passedSince.isEmpty());
         check("url changed: url stored", URL_B.equals(d.state.alertUrl));
 
         d = Alerts.decide(all, d.state, URL_B, Lamp.Kind.IDLE, null, ALL, T0 + 5 * MIN);

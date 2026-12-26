@@ -44,6 +44,7 @@ public final class LampWidget extends AppWidgetProvider {
     private static final String KEY_UNREACHABLE_SINCE = "unreachable_since";
     private static final String KEY_UNREACHABLE_NOTIFIED = "unreachable_notified";
     private static final String KEY_ACTION_NOTIFIED = "action_notified";
+    private static final String KEY_PASSED_SINCE = "passed_since";
     private static final String KEY_ALERT_URL = "alert_url";
 
     @Override
@@ -187,6 +188,8 @@ public final class LampWidget extends AppWidgetProvider {
         // The returned set must not be modified, so it is copied.
         state.actionNotified = new LinkedHashSet<>(
                 prefs.getStringSet(KEY_ACTION_NOTIFIED, new LinkedHashSet<>()));
+        state.passedSince = Alerts.parsePassedSince(
+                prefs.getStringSet(KEY_PASSED_SINCE, new LinkedHashSet<>()));
         state.alertUrl = prefs.getString(KEY_ALERT_URL, "");
         return state;
     }
@@ -198,6 +201,7 @@ public final class LampWidget extends AppWidgetProvider {
                 .putLong(KEY_UNREACHABLE_SINCE, state.unreachableSince)
                 .putBoolean(KEY_UNREACHABLE_NOTIFIED, state.unreachableNotified)
                 .putStringSet(KEY_ACTION_NOTIFIED, state.actionNotified)
+                .putStringSet(KEY_PASSED_SINCE, Alerts.formatPassedSince(state.passedSince))
                 .putString(KEY_ALERT_URL, state.alertUrl)
                 .apply();
     }

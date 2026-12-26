@@ -102,8 +102,10 @@ for nothing.
   (0, 5, 15, or 30 minutes).
 - **Unreachable (gray):** gmlamp could not read the status for the
   chosen delay (1, 2, 5, or 15 minutes; default 2). Is Tailscale on?
-- **Action needed:** a run is `passed`, `unvalidated`, `failed`, or
-  `error`. It alerts again only when a new run (or a new state) appears.
+- **Action needed:** a run is `unvalidated`, `failed`, or `error`, or
+  has stayed `passed` (unmerged) for 5 minutes, which gives bots time
+  to merge it first. It alerts again only when a new run (or a new
+  state) becomes due.
 
 There is no separate error alert. `error` runs are covered by
 **Action needed**.

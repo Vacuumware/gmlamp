@@ -2,8 +2,10 @@ package app.gmlamp;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /** Decides when to post or cancel the opt-in alerts (idle, unreachable, action needed). */
@@ -19,6 +21,8 @@ final class Alerts {
     /** The unreachable grace delays offered on the settings screen, in minutes. */
     static final int[] UNREACHABLE_GRACE_OPTIONS = {1, 2, 5, 15};
     static final int DEFAULT_UNREACHABLE_GRACE_MIN = 2;
+    /** How long a run must stay {@code passed} before it needs HC: bots usually merge it sooner. */
+    static final int PASSED_GRACE_MIN = 5;
 
     private static final long MINUTE_MS = 60_000L;
 
@@ -74,6 +78,8 @@ final class Alerts {
         long unreachableSince;
         boolean unreachableNotified;
         Set<String> actionNotified = new LinkedHashSet<>();
+        /** When this phone first saw each {@code passed} run key, by its own clock. */
+        Map<String, Long> passedSince = new LinkedHashMap<>();
         String alertUrl = "";
 
         State copy() {
@@ -83,6 +89,7 @@ final class Alerts {
             copy.unreachableSince = unreachableSince;
             copy.unreachableNotified = unreachableNotified;
             copy.actionNotified = new LinkedHashSet<>(actionNotified);
+            copy.passedSince = new LinkedHashMap<>(passedSince);
             copy.alertUrl = alertUrl;
             return copy;
         }
@@ -147,7 +154,7 @@ final class Alerts {
 
         decideIdle(settings, state, lamp, postable, now, changes);
         decideUnreachable(settings, state, lamp, postable, now, changes);
-        decideAction(settings, state, runs, postable, changes);
+        decideAction(settings, state, runs, postable, now, changes);
         return new Decision(state, changes);
     }
 
@@ -166,6 +173,35 @@ final class Alerts {
                 break;
         }
         return rolledBack;
+    }
+
+    // SharedPreferences has no map type, so each entry is stored as "<millis> <key>".
+    // The millis never contain a space, so the first space splits them from the key.
+
+    /** {@code passedSince} as a set of strings for SharedPreferences. */
+    static Set<String> formatPassedSince(Map<String, Long> passedSince) {
+        Set<String> entries = new LinkedHashSet<>();
+        for (Map.Entry<String, Long> entry : passedSince.entrySet()) {
+            entries.add(entry.getValue() + " " + entry.getKey());
+        }
+        return entries;
+    }
+
+    /** The reverse of {@link #formatPassedSince}. Entries it cannot read are skipped. */
+    static Map<String, Long> parsePassedSince(Set<String> entries) {
+        Map<String, Long> passedSince = new LinkedHashMap<>();
+        for (String entry : entries) {
+            int space = entry.indexOf(' ');
+            if (space <= 0) {
+                continue;
+            }
+            try {
+                passedSince.put(entry.substring(space + 1), Long.parseLong(entry.substring(0, space)));
+            } catch (NumberFormatException e) {
+                // Skipped: the run simply starts a fresh grace.
+            }
+        }
+        return passedSince;
     }
 
     private static void cancelShowing(State state, List<Change> changes) {
@@ -252,26 +288,62 @@ final class Alerts {
     }
 
     private static void decideAction(Settings settings, State state, List<String> runs,
-            Set<Kind> postable, List<Change> changes) {
+            Set<Kind> postable, long now, List<Change> changes) {
         if (settings.notifyAction && runs == null) {
             return;
         }
-        if (!settings.notifyAction || runs.isEmpty()) {
+        if (!settings.notifyAction) {
+            if (!state.actionNotified.isEmpty()) {
+                changes.add(Change.cancel(Kind.ACTION));
+            }
+            state.actionNotified = new LinkedHashSet<>();
+            state.passedSince = new LinkedHashMap<>();
+            return;
+        }
+        state.passedSince = trackPassed(state.passedSince, runs, now);
+        List<String> due = dueRuns(runs, state.passedSince, now);
+        if (due.isEmpty()) {
             if (!state.actionNotified.isEmpty()) {
                 changes.add(Change.cancel(Kind.ACTION));
             }
             state.actionNotified = new LinkedHashSet<>();
             return;
         }
-        boolean hasNewKey = !state.actionNotified.containsAll(runs);
+        boolean hasNewKey = !state.actionNotified.containsAll(due);
         if (hasNewKey) {
             if (!postable.contains(Kind.ACTION)) {
                 // Leave actionNotified alone so these keys still count as new once it can post.
                 return;
             }
-            changes.add(Change.postAction(actionText(runs), state.actionNotified));
+            changes.add(Change.postAction(actionText(due), state.actionNotified));
         }
-        state.actionNotified = new LinkedHashSet<>(runs);
+        state.actionNotified = new LinkedHashSet<>(due);
+    }
+
+    /** The first-seen times of the {@code passed} runs in {@code runs}; runs no longer passed are dropped. */
+    private static Map<String, Long> trackPassed(Map<String, Long> since, List<String> runs, long now) {
+        Map<String, Long> tracked = new LinkedHashMap<>();
+        for (String run : runs) {
+            if (!Runs.isPassed(run)) {
+                continue;
+            }
+            Long seen = since.get(run);
+            // A clock that went backwards restarts the timer, as for idle and unreachable.
+            tracked.put(run, seen == null || seen > now ? now : seen);
+        }
+        return tracked;
+    }
+
+    /** The runs to alert about now: every non-passed run, and passed runs past their grace. */
+    private static List<String> dueRuns(List<String> runs, Map<String, Long> passedSince, long now) {
+        List<String> due = new ArrayList<>();
+        for (String run : runs) {
+            Long since = passedSince.get(run);
+            if (since == null || now - since >= PASSED_GRACE_MIN * MINUTE_MS) {
+                due.add(run);
+            }
+        }
+        return due;
     }
 
     private static String actionText(List<String> runs) {
