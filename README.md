@@ -98,16 +98,21 @@ The settings screen also has a **Notifications** section with three
 opt-in alerts. All three are off by default, and a new install asks
 for nothing.
 
-- **Idle (red):** nothing has been running for the chosen delay
+- **Idle (blue):** nothing has been running for the chosen delay
   (0, 5, 15, or 30 minutes).
 - **Unreachable (gray):** gmlamp could not read the status for the
-  chosen delay (5, 15, or 30 minutes). Is Tailscale on?
+  chosen delay (1, 2, 5, or 15 minutes; default 2). Is Tailscale on?
 - **Action needed:** a run is `passed`, `unvalidated`, `failed`, or
   `error`. It alerts again only when a new run (or a new state) appears.
 
-Each alert goes away by itself when its condition ends. Tapping one
-opens the Gitomat URL. On Android 13 and later, turning a switch on
-asks for the notification permission.
+There is no separate error alert. `error` runs are covered by
+**Action needed**.
+
+Each notification shows the lamp on its right side, in the colour it
+had when the notification was posted. Each alert goes away by itself
+when its condition ends. Tapping one opens the Gitomat URL. On
+Android 13 and later, turning a switch on asks for the notification
+permission.
 
 Alerts are only checked when the widget refreshes, so they need the
 widget on the home screen. While the phone sleeps they may arrive late.
@@ -124,8 +129,12 @@ there.
 - The widget fetches it when added, when the settings screen is opened
   or saved, and about once a minute while the phone is awake. Android
   may delay this while the phone sleeps.
-- Green means at least one run is active, red means nothing is running,
-  and an orange ring means something needs attention.
-- Grey means gmlamp could not get or read the status.
+- Blue means nothing is running and nothing is wrong.
+- Green means at least one run is active.
+- Red means gm reports an error. It outranks green and blue.
+- An orange ring means something needs attention. It can appear with
+  blue, green, or red.
+- Grey means gmlamp could not get or read the status. It never has a
+  ring. A new widget starts grey.
 
 The default URL lives in `res/values/strings.xml` (`dashboard_url`).
