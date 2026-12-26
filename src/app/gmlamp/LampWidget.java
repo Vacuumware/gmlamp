@@ -127,7 +127,7 @@ public final class LampWidget extends AppWidgetProvider {
                 synchronized (Refresh.LOCK) {
                     if (Refresh.isLatest(id)) {
                         manager.updateAppWidget(widgetIds, draw(appContext, lamp, dashboardUrl));
-                        updateAlerts(appContext, dashboardUrl, body, lamp.kind);
+                        updateAlerts(appContext, dashboardUrl, body, lamp);
                     }
                 }
             } finally {
@@ -137,14 +137,14 @@ public final class LampWidget extends AppWidgetProvider {
     }
 
     /** Posts and cancels the alerts for this refresh's result. Called inside the lock, latest refresh only. */
-    private static void updateAlerts(Context context, String dashboardUrl, String body, Lamp.Kind lamp) {
+    private static void updateAlerts(Context context, String dashboardUrl, String body, Lamp lamp) {
         SharedPreferences prefs = prefs(context);
         Alerts.Settings settings = alertSettings(prefs);
         Alerts.State stored = alertState(prefs);
         List<String> runs = Runs.needingYou(body);
         Set<Alerts.Kind> postable = Notices.postable(context);
-        Alerts.Decision decision = Alerts.decide(settings, stored, dashboardUrl, lamp, runs, postable,
-                System.currentTimeMillis());
+        Alerts.Decision decision = Alerts.decide(settings, stored, dashboardUrl, lamp.kind, runs,
+                postable, System.currentTimeMillis());
         Alerts.State state = decision.state;
         for (Alerts.Change change : decision.changes) {
             if (!change.post) {
@@ -152,7 +152,7 @@ public final class LampWidget extends AppWidgetProvider {
                 continue;
             }
             try {
-                Notices.post(context, change.kind, change.text, dashboardUrl);
+                Notices.post(context, change.kind, change.text, dashboardUrl, lamp);
             } catch (RuntimeException e) {
                 // For example the permission was revoked since postable(): it was not sent, so
                 // the next refresh must try again.

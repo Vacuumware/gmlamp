@@ -48,6 +48,7 @@ public final class LayoutTest {
                 ring != null && "gone".equals(attr(ring, "visibility")));
 
         palette();
+        ringInsideCircle();
 
         System.out.println(checks + " checks, " + failures + " failed");
         if (failures > 0) {
@@ -64,6 +65,18 @@ public final class LayoutTest {
         Element path = (Element) parse("res/drawable/g.xml").getElementsByTagName("path").item(0);
         String fill = path == null ? null : attr(path, "fillColor");
         check("g path fill is #F6F3F2 (got " + fill + ")", "#F6F3F2".equalsIgnoreCase(fill));
+    }
+
+    // A notification style that crops the badge to a circle must cut only the tile's corners.
+    // The ring's stroke lies inside its oval, so the oval is its outer edge.
+    private static void ringInsideCircle() throws Exception {
+        Element ring = parse("res/drawable/ring.xml");
+        Element oval = firstChildElement(ring);
+        int inset = dp(attr(ring, "inset"));
+        int outer = intrinsicDp(oval);
+        check("ring is an oval", "oval".equals(attr(oval, "shape")));
+        check("ring is centred and fits the tile's inscribed circle",
+                outer > 0 && outer + 2 * inset == TILE_DP && outer <= TILE_DP);
     }
 
     private static void expectColor(String drawable, String tag, String color) throws Exception {

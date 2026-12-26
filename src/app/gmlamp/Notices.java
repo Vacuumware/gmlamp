@@ -42,11 +42,16 @@ final class Notices {
         return postable;
     }
 
-    /** Posts one alert; a tap opens {@code dashboardUrl}. May throw if the permission was just revoked. */
-    static void post(Context context, Alerts.Kind kind, String text, String dashboardUrl) {
+    /**
+     * Posts one alert with {@code lamp} as its large icon; a tap opens {@code dashboardUrl}.
+     * May throw if the permission was just revoked or the badge cannot be drawn.
+     */
+    static void post(Context context, Alerts.Kind kind, String text, String dashboardUrl,
+            Lamp lamp) {
         createChannels(context);
         Notification notification = new Notification.Builder(context, channelId(kind))
                 .setSmallIcon(R.drawable.ic_notify)
+                .setLargeIcon(Badge.draw(context, lamp))
                 .setContentTitle(context.getString(title(kind)))
                 .setContentText(text)
                 .setContentIntent(LampWidget.openDashboard(context, dashboardUrl))
