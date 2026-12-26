@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">gmlamp</string>
+    <string name="app_name">Gitomat</string>
     <string name="dashboard_url">https://gitomat.anaconda-richter.ts.net/</string>
     <string name="url_label">Gitomat URL</string>
     <string name="url_not_set">Not set</string>

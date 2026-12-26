@@ -80,7 +80,7 @@ enter the URL again afterwards.
 
 ## Settings
 
-Open the gmlamp app icon to get the settings screen. Its first row is
+Open the Gitomat app icon to get the settings screen. Its first row is
 the **Gitomat URL**: the address of the Gitomat dashboard. The default
 is `https://gitomat.anaconda-richter.ts.net/`. Tap the row to edit it.
 
@@ -112,7 +112,7 @@ for nothing.
 There is no separate error alert. `error` runs are covered by
 **Action needed**.
 
-Each notification shows the gmlamp icon, a title, and a short line of
+Each notification shows the Gitomat icon, a title, and a short line of
 text. Each alert goes away by itself when its condition ends. Tapping
 one opens the Gitomat URL. On Android 13 and later, turning a switch
 on asks for the notification permission.

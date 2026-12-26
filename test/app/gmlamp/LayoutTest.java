@@ -53,6 +53,7 @@ public final class LayoutTest {
         settingsScreen();
         settingsHeader();
         urlDialog();
+        appName();
 
         System.out.println(checks + " checks, " + failures + " failed");
         if (failures > 0) {
@@ -173,6 +174,26 @@ public final class LayoutTest {
         NodeList texts = header.getElementsByTagName("TextView");
         check("header shows only the app name", texts.getLength() == 1
                 && "@string/app_name".equals(attr((Element) texts.item(0), "text")));
+    }
+
+    private static void appName() throws Exception {
+        NodeList strings = parse("res/values/strings.xml").getElementsByTagName("string");
+        String name = null;
+        for (int i = 0; i < strings.getLength(); i++) {
+            Element string = (Element) strings.item(i);
+            if ("app_name".equals(string.getAttribute("name"))) {
+                name = string.getTextContent();
+            }
+        }
+        check("app is labelled Gitomat", "Gitomat".equals(name));
+
+        Element manifest = parse("AndroidManifest.xml");
+        // Renaming the label must not rename the package, or installs would not upgrade in place.
+        check("package stays app.gmlamp", "app.gmlamp".equals(manifest.getAttribute("package")));
+        Element application = (Element) manifest.getElementsByTagName("application").item(0);
+        check("application uses app_name", "@string/app_name".equals(attr(application, "label")));
+        Element activity = (Element) manifest.getElementsByTagName("activity").item(0);
+        check("settings activity uses app_name", "@string/app_name".equals(attr(activity, "label")));
     }
 
     private static void urlDialog() throws Exception {
