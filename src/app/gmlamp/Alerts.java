@@ -175,13 +175,25 @@ final class Alerts {
 
     private static void decideIdle(Settings settings, State state, Lamp.Kind lamp,
             Set<Kind> postable, long now, List<Change> changes) {
-        Condition condition = lamp == Lamp.Kind.IDLE ? Condition.ON
-                : lamp == Lamp.Kind.RUNNING ? Condition.OFF : Condition.NO_NEWS;
+        Condition condition = idleCondition(lamp);
         Stretch stretch = new Stretch(state.idleSince, state.idleNotified);
         applyStretch(Kind.IDLE, IDLE_TEXT, settings.notifyIdle, settings.idleGraceMin, condition,
                 stretch, postable, now, changes);
         state.idleSince = stretch.since;
         state.idleNotified = stretch.notified;
+    }
+
+    // Idle means the lamp is blue. Red is not blue, so an error ends an idle stretch.
+    private static Condition idleCondition(Lamp.Kind lamp) {
+        switch (lamp) {
+            case IDLE:
+                return Condition.ON;
+            case RUNNING:
+            case ERROR:
+                return Condition.OFF;
+            default:
+                return Condition.NO_NEWS;
+        }
     }
 
     private static void decideUnreachable(Settings settings, State state, Lamp.Kind lamp,

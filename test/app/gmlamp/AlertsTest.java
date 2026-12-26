@@ -110,6 +110,15 @@ public final class AlertsTest {
         d = decide(idle5, d.state, Lamp.Kind.RUNNING, null, T0 + 63 * MIN);
         check("idle: no second cancel", d.changes.isEmpty());
 
+        Alerts.Decision showing = decide(idle5, stateAt(URL_A), Lamp.Kind.IDLE, null, T0);
+        showing = decide(idle5, showing.state, Lamp.Kind.IDLE, null, T0 + 5 * MIN);
+        Alerts.Decision error = decide(idle5, showing.state, Lamp.Kind.ERROR, null, T0 + 6 * MIN);
+        check("idle: error cancels", onlyCancel(error, Alerts.Kind.IDLE));
+        check("idle: error resets", error.state.idleSince == 0 && !error.state.idleNotified);
+        error = decide(idle5, error.state, Lamp.Kind.ERROR, null, T0 + 60 * MIN);
+        check("idle: error never posts, even after grace", error.changes.isEmpty()
+                && error.state.idleSince == 0 && !error.state.idleNotified);
+
         d = decide(idle5, d.state, Lamp.Kind.IDLE, null, T0 + 70 * MIN);
         check("idle: later stretch restarts", d.changes.isEmpty() && d.state.idleSince == T0 + 70 * MIN);
         d = decide(idle5, d.state, Lamp.Kind.IDLE, null, T0 + 75 * MIN);
@@ -154,6 +163,10 @@ public final class AlertsTest {
 
         Alerts.Decision running = decide(unr15, d.state, Lamp.Kind.RUNNING, null, T0 + 41 * MIN);
         check("unreachable: running cancels", onlyCancel(running, Alerts.Kind.UNREACHABLE));
+
+        Alerts.Decision error = decide(unr15, d.state, Lamp.Kind.ERROR, null, T0 + 41 * MIN);
+        check("unreachable: error cancels and resets", onlyCancel(error, Alerts.Kind.UNREACHABLE)
+                && error.state.unreachableSince == 0 && !error.state.unreachableNotified);
 
         Alerts.Decision off = decide(settings(false, 5, false, 15, false), d.state, Lamp.Kind.UNKNOWN,
                 null, T0 + 41 * MIN);

@@ -35,15 +35,53 @@ public final class LayoutTest {
         }
 
         for (String name : new String[] {
-                "tile", "ring", "lamp_green", "lamp_red", "lamp_grey", "g_layer"}) {
+                "tile", "ring", "lamp_blue", "lamp_green", "lamp_red", "lamp_grey", "g_layer"}) {
             check(name + " is " + TILE_DP + "dp square",
                     intrinsicDp(parse("res/drawable/" + name + ".xml")) == TILE_DP);
         }
+
+        Element lamp = byId(images, "@+id/lamp");
+        check("a new widget starts grey",
+                lamp != null && "@drawable/lamp_grey".equals(attr(lamp, "src")));
+        Element ring = byId(images, "@+id/ring");
+        check("a new widget starts with no ring",
+                ring != null && "gone".equals(attr(ring, "visibility")));
+
+        palette();
 
         System.out.println(checks + " checks, " + failures + " failed");
         if (failures > 0) {
             System.exit(1);
         }
+    }
+
+    private static void palette() throws Exception {
+        expectColor("lamp_blue", "solid", "#2c63e6");
+        expectColor("lamp_green", "solid", "#2fbf5a");
+        expectColor("lamp_red", "solid", "#d94040");
+        expectColor("lamp_grey", "solid", "#7a828c");
+        expectColor("ring", "stroke", "#f08a24");
+        Element path = (Element) parse("res/drawable/g.xml").getElementsByTagName("path").item(0);
+        String fill = path == null ? null : attr(path, "fillColor");
+        check("g path fill is #F6F3F2 (got " + fill + ")", "#F6F3F2".equalsIgnoreCase(fill));
+    }
+
+    private static void expectColor(String drawable, String tag, String color) throws Exception {
+        Element element = (Element) parse("res/drawable/" + drawable + ".xml")
+                .getElementsByTagName(tag).item(0);
+        String actual = element == null ? null : attr(element, "color");
+        check(drawable + " " + tag + " is " + color + " (got " + actual + ")",
+                color.equalsIgnoreCase(actual));
+    }
+
+    private static Element byId(NodeList elements, String id) {
+        for (int i = 0; i < elements.getLength(); i++) {
+            Element element = (Element) elements.item(i);
+            if (id.equals(attr(element, "id"))) {
+                return element;
+            }
+        }
+        return null;
     }
 
     /** Intrinsic side of a square shape, vector, or inset drawable, or -1 if not square. */

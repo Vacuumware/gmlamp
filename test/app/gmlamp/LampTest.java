@@ -11,6 +11,7 @@ public final class LampTest {
 
     public static void main(String[] args) {
         knownStatus();
+        errorStatus();
         ignoresRuns();
         unknownStatus();
         jsonParsing();
@@ -31,6 +32,35 @@ public final class LampTest {
         expect("running with attention", overall("true", "true"), Lamp.Kind.RUNNING, true);
         expect("idle", overall("false", "false"), Lamp.Kind.IDLE, false);
         expect("idle with attention", overall("false", "true"), Lamp.Kind.IDLE, true);
+    }
+
+    private static void errorStatus() {
+        expect("error missing, running (older gm)", overall("true", "false"), Lamp.Kind.RUNNING, false);
+        expect("error missing, idle (older gm)", overall("false", "false"), Lamp.Kind.IDLE, false);
+
+        expect("error false, running", overall("true", "false", "false"), Lamp.Kind.RUNNING, false);
+        expect("error false, running with attention", overall("true", "true", "false"),
+                Lamp.Kind.RUNNING, true);
+        expect("error false, idle", overall("false", "false", "false"), Lamp.Kind.IDLE, false);
+        expect("error false, idle with attention", overall("false", "true", "false"),
+                Lamp.Kind.IDLE, true);
+
+        expect("error while running", overall("true", "false", "true"), Lamp.Kind.ERROR, false);
+        expect("error while idle", overall("false", "false", "true"), Lamp.Kind.ERROR, false);
+        expect("error with attention", overall("false", "true", "true"), Lamp.Kind.ERROR, true);
+        expect("error with attention while running", overall("true", "true", "true"),
+                Lamp.Kind.ERROR, true);
+
+        unknown("error null", overall("true", "true", "null"));
+        unknown("error a string", overall("false", "true", "\"true\""));
+        unknown("error a number", overall("false", "false", "1"));
+        unknown("error true, running missing",
+                data("{\"overall\":{\"needs_attention\":true,\"error\":true}}"));
+        unknown("error true, needs_attention missing",
+                data("{\"overall\":{\"running\":true,\"error\":true}}"));
+        unknown("error true, running null", overall("null", "true", "true"));
+        unknown("error true, ok false", "{\"ok\":false,\"data\":{\"overall\":"
+                + "{\"running\":true,\"needs_attention\":true,\"error\":true}}}");
     }
 
     private static void ignoresRuns() {
@@ -165,6 +195,11 @@ public final class LampTest {
     private static String overall(String running, String needsAttention) {
         return data("{\"overall\":{\"running\":" + running
                 + ",\"needs_attention\":" + needsAttention + "}}");
+    }
+
+    private static String overall(String running, String needsAttention, String error) {
+        return data("{\"overall\":{\"running\":" + running
+                + ",\"needs_attention\":" + needsAttention + ",\"error\":" + error + "}}");
     }
 
     private static void expect(String name, String body, Lamp.Kind kind, boolean attention) {

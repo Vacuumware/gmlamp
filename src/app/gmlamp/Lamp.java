@@ -4,7 +4,7 @@ import java.util.Map;
 
 /** What the widget shows: the lamp colour and whether the attention ring is on. */
 final class Lamp {
-    enum Kind { RUNNING, IDLE, UNKNOWN }
+    enum Kind { ERROR, RUNNING, IDLE, UNKNOWN }
 
     private static final Lamp UNKNOWN = new Lamp(Kind.UNKNOWN, false);
 
@@ -22,8 +22,8 @@ final class Lamp {
 
     /**
      * Reads a {@code gm --json status} body. Only {@code ok} and {@code data.overall} matter:
-     * gm decides what counts as running or needing attention. Never throws; any failure is
-     * unknown.
+     * gm decides what counts as an error, running, or needing attention. Never throws; any
+     * failure is unknown.
      */
     static Lamp fromJson(String body) {
         try {
@@ -42,7 +42,11 @@ final class Lamp {
         Map<String, Object> overall = asObject(asObject(top.get("data")).get("overall"));
         boolean running = asBoolean(overall.get("running"));
         boolean attention = asBoolean(overall.get("needs_attention"));
-        return new Lamp(running ? Kind.RUNNING : Kind.IDLE, attention);
+        // An older gm does not send error, so missing means false. Present but not a boolean is
+        // unknown: gmlamp does not guess.
+        boolean error = overall.containsKey("error") && asBoolean(overall.get("error"));
+        Kind kind = error ? Kind.ERROR : running ? Kind.RUNNING : Kind.IDLE;
+        return new Lamp(kind, attention);
     }
 
     @SuppressWarnings("unchecked")

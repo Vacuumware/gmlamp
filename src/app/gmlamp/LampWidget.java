@@ -285,12 +285,14 @@ public final class LampWidget extends AppWidgetProvider {
         return views;
     }
 
-    private static int lampDrawable(Lamp.Kind kind) {
+    static int lampDrawable(Lamp.Kind kind) {
         switch (kind) {
+            case ERROR:
+                return R.drawable.lamp_red;
             case RUNNING:
                 return R.drawable.lamp_green;
             case IDLE:
-                return R.drawable.lamp_red;
+                return R.drawable.lamp_blue;
             default:
                 return R.drawable.lamp_grey;
         }
