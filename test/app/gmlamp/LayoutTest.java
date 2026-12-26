@@ -49,6 +49,8 @@ public final class LayoutTest {
 
         palette();
         ringInsideCircle();
+        settingsScreen();
+        urlDialog();
 
         System.out.println(checks + " checks, " + failures + " failed");
         if (failures > 0) {
@@ -77,6 +79,59 @@ public final class LayoutTest {
         check("ring is an oval", "oval".equals(attr(oval, "shape")));
         check("ring is centred and fits the tile's inscribed circle",
                 outer > 0 && outer + 2 * inset == TILE_DP && outer <= TILE_DP);
+    }
+
+    // The settings screen is a plain preference list: tappable rows in a fixed order.
+    private static void settingsScreen() throws Exception {
+        Element root = parse("res/layout/settings.xml");
+        check("settings scrolls", "ScrollView".equals(root.getTagName()));
+        for (String tag : new String[] {"Spinner", "Button", "EditText"}) {
+            check("settings has no " + tag, root.getElementsByTagName(tag).getLength() == 0);
+        }
+
+        String[] order = {"url_row", "notify_idle", "idle_grace_row", "notify_unreachable",
+                "unreachable_grace_row", "notify_action", "system_settings"};
+        NodeList all = root.getElementsByTagName("*");
+        int next = 0;
+        for (int i = 0; i < all.getLength() && next < order.length; i++) {
+            Element element = (Element) all.item(i);
+            String name = order[next];
+            if (!("@+id/" + name).equals(attr(element, "id"))) {
+                continue;
+            }
+            next++;
+            check(name + " is at least 56dp high", "56dp".equals(attr(element, "minHeight")));
+            check(name + " has 16dp side padding", "16dp".equals(attr(element, "paddingStart"))
+                    && "16dp".equals(attr(element, "paddingEnd")));
+            check(name + " shows touch feedback", "?android:attr/selectableItemBackground"
+                    .equals(attr(element, "background")));
+            check(name + " grows with its text",
+                    "wrap_content".equals(attr(element, "layout_height")));
+            if ("Switch".equals(element.getTagName())) {
+                check(name + " shows the stored setting after recreation",
+                        "false".equals(attr(element, "saveEnabled")));
+            } else {
+                check(name + " is tappable", "true".equals(attr(element, "clickable"))
+                        && "true".equals(attr(element, "focusable")));
+            }
+        }
+        check("settings rows are in order", next == order.length);
+
+        Element dimens = parse("res/values/dimens.xml");
+        Element maxWidth = (Element) dimens.getElementsByTagName("dimen").item(0);
+        check("settings content is at most 600dp wide", maxWidth != null
+                && "settings_max_width".equals(maxWidth.getAttribute("name"))
+                && "600dp".equals(maxWidth.getTextContent().trim()));
+    }
+
+    private static void urlDialog() throws Exception {
+        Element field = (Element) parse("res/layout/url_dialog.xml")
+                .getElementsByTagName("EditText").item(0);
+        check("url dialog has a field", field != null);
+        if (field != null) {
+            check("url field is a single-line URI", "textUri".equals(attr(field, "inputType"))
+                    && "true".equals(attr(field, "singleLine")));
+        }
     }
 
     private static void expectColor(String drawable, String tag, String color) throws Exception {

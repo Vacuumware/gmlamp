@@ -80,15 +80,16 @@ enter the URL again afterwards.
 
 ## Settings
 
-Open the gmlamp app icon to get the settings screen. It has one field,
+Open the gmlamp app icon to get the settings screen. Its first row is
 the **Gitomat URL**: the address of the Gitomat dashboard. The default
-is `https://gitomat.anaconda-richter.ts.net/`.
+is `https://gitomat.anaconda-richter.ts.net/`. Tap the row to edit it.
 
 - Tapping the widget opens this URL in the browser.
 - The widget fetches `<URL>/status.json` (any trailing `/` is dropped
   first).
 - The URL must be `http://` or `https://`, with a host and without a
-  query or fragment. Otherwise Save shows an error and nothing changes.
+  query or fragment. Otherwise Save shows an error, the dialog stays
+  open, and nothing changes.
 - Saving a valid URL, or just opening the settings screen, refreshes
   the widget straight away.
 
@@ -98,10 +99,11 @@ The settings screen also has a **Notifications** section with three
 opt-in alerts. All three are off by default, and a new install asks
 for nothing.
 
-- **Idle (blue):** nothing has been running for the chosen delay
-  (0, 5, 15, or 30 minutes).
+- **Idle (blue):** nothing has been running for the delay chosen in
+  the **Delay** row below it (0, 5, 15, or 30 minutes).
 - **Unreachable (gray):** gmlamp could not read the status for the
-  chosen delay (1, 2, 5, or 15 minutes; default 2). Is Tailscale on?
+  delay chosen in its **Delay** row (1, 2, 5, or 15 minutes; default
+  2). Is Tailscale on?
 - **Action needed:** a run is `unvalidated`, `failed`, or `error`, or
   has stayed `passed` (unmerged) for 5 minutes, which gives bots time
   to merge it first. It alerts again only when a new run (or a new

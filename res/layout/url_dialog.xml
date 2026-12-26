@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The body of the Gitomat URL dialog, inset to line up with the dialog's title. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingStart="?android:attr/dialogPreferredPadding"
+    android:paddingTop="8dp"
+    android:paddingEnd="?android:attr/dialogPreferredPadding">
+
+    <EditText
+        android:id="@+id/url"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="@string/url_label"
+        android:imeOptions="actionDone"
+        android:importantForAutofill="no"
+        android:inputType="textUri"
+        android:saveEnabled="false"
+        android:singleLine="true" />
+</FrameLayout>

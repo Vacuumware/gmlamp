@@ -3,6 +3,7 @@
     <string name="app_name">gmlamp</string>
     <string name="dashboard_url">https://gitomat.anaconda-richter.ts.net/</string>
     <string name="url_label">Gitomat URL</string>
+    <string name="url_not_set">Not set</string>
     <string name="save">Save</string>
     <string name="url_error">Enter an http:// or https:// URL</string>
 
@@ -10,6 +11,7 @@
     <string name="switch_idle">Idle (blue)</string>
     <string name="switch_unreachable">Unreachable (gray)</string>
     <string name="switch_action">Action needed</string>
+    <string name="delay">Delay</string>
     <string name="grace_minutes">%d min</string>
     <string name="system_notification_settings">System notification settings</string>
 
